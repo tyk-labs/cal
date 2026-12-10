@@ -332,48 +332,75 @@ function smartParse(isAuto) {
     if (!isAuto && stEl) { stEl.style.display = 'block'; stEl.style.color = '#dc2626'; stEl.textContent = '請先輸入或貼上包含時間或會議內容的文字！'; }
     return;
   }
-  var work = raw.replace(/：/g, ':').replace(/～|—|–/g, '-');
+  var lines = raw.split(/\r?\n/).map(function(x) { return x.trim(); }).filter(Boolean);
+  var work = lines[0].replace(/：/g, ':').replace(/～|—|–/g, '-');
+  var extraNotes = lines.slice(1).join('\n');
+
   var nowTaipei = new Date(Date.now() + TZ);
-  var y = nowTaipei.getUTCFullYear(), mo = nowTaipei.getUTCMonth() + 1, d = nowTaipei.getUTCDate();
-  var dateFound = false;
+  var baseY = nowTaipei.getUTCFullYear(), baseM = nowTaipei.getUTCMonth() + 1, baseD = nowTaipei.getUTCDate();
+  var curW = nowTaipei.getUTCDay() || 7;
+  var wMap = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'日':7,'天':7 };
+  var addMap = { '今天':0,'今日':0,'明天':1,'明日':1,'後天':2,'大後天':3 };
+
+  function resolveDateToken(str, refDate) {
+    var mFull = str.match(/^(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?$/);
+    if (mFull) return new Date(Date.UTC(+mFull[1], +mFull[2] - 1, +mFull[3]));
+    var mShort = str.match(/^(\d{1,2})[\/月](\d{1,2})日?$/);
+    if (mShort) {
+      var yy = refDate ? refDate.getUTCFullYear() : baseY;
+      var cand = new Date(Date.UTC(yy, +mShort[1] - 1, +mShort[2]));
+      if (!refDate && cand.getTime() < Date.UTC(baseY, baseM - 1, baseD) - 86400000) cand = new Date(Date.UTC(yy + 1, +mShort[1] - 1, +mShort[2]));
+      return cand;
+    }
+    var mRel = str.match(/^(今天|今日|明天|明日|後天|大後天)$/);
+    if (mRel) return new Date(Date.UTC(baseY, baseM - 1, baseD + addMap[mRel[1]]));
+    var mWk = str.match(/^(這週|本週|本周|這星期|本星期|下下週|下下周|下下星期|下週|下周|下星期|週|星期)?([一二三四五六日天])$/);
+    if (mWk) {
+      var tw = wMap[mWk[2]], pre = mWk[1] || '';
+      if (refDate) {
+        var rw = refDate.getUTCDay() || 7;
+        var df = tw - rw; if (df < 0) df += 7;
+        return new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate() + df));
+      }
+      var wkOff = 0;
+      if (pre.indexOf('下下') === 0) wkOff = 2;
+      else if (pre.indexOf('下') === 0) wkOff = 1;
+      else if (pre === '週' || pre === '星期') { if (tw < curW) wkOff = 1; }
+      return new Date(Date.UTC(baseY, baseM - 1, baseD + (tw - curW) + wkOff * 7));
+    }
+    return null;
+  }
 
   var explicitTitle = '';
   var mExpTitle = work.match(/(?:主題|主旨|會議名稱|活動名稱|事項)\s*:\s*([^\n\r]+)/);
-  if (mExpTitle) {
-    explicitTitle = mExpTitle[1].trim();
-    work = work.replace(mExpTitle[0], ' ');
+  if (mExpTitle) { explicitTitle = mExpTitle[1].trim(); work = work.replace(mExpTitle[0], ' '); }
+
+  var explicitAllDay = false;
+  if (/(?:全天|整天|整日)(?:活動|會議|行程)?/.test(work)) {
+    explicitAllDay = true;
+    work = work.replace(/(?:全天|整天|整日)(?:活動|會議|行程)?/g, ' ');
   }
 
-  var mFullDate = work.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?/);
-  var mShortDate = !mFullDate && work.match(/(\d{1,2})[\/月](\d{1,2})日?/);
-  var mRelDay = work.match(/(今天|今日|明天|明日|後天|大後天)/);
-  var mWeek = work.match(/(這週|本週|本周|這星期|本星期|下下週|下下周|下下星期|下週|下周|下星期|週|星期)([一二三四五六日天])/);
+  var dToken = '(?:20\\d{2}[\\/\\-\\.年]\\d{1,2}[\\/\\-\\.月]\\d{1,2}日?|\\d{1,2}[\\/月]\\d{1,2}日?|今天|今日|明天|明日|後天|大後天|(?:這週|本週|本周|這星期|本星期|下下週|下下周|下下星期|下週|下周|下星期|週|星期)[一二三四五六日天])';
+  var dTokenEnd = '(?:20\\d{2}[\\/\\-\\.年]\\d{1,2}[\\/\\-\\.月]\\d{1,2}日?|\\d{1,2}[\\/月]\\d{1,2}日?|今天|今日|明天|明日|後天|大後天|(?:這週|本週|本周|這星期|本星期|下下週|下下周|下下星期|下週|下周|下星期|週|星期)?[一二三四五六日天])';
+  var rxDateRange = new RegExp('(' + dToken + ')\\s*(?:-|到|至)\\s*(' + dTokenEnd + ')');
+  var mDateRange = work.match(rxDateRange);
 
-  if (mFullDate) {
-    y = +mFullDate[1]; mo = +mFullDate[2]; d = +mFullDate[3]; dateFound = true;
-    work = work.replace(mFullDate[0], ' ');
-  } else if (mShortDate) {
-    mo = +mShortDate[1]; d = +mShortDate[2]; dateFound = true;
-    var cand = new Date(Date.UTC(y, mo - 1, d));
-    if (cand.getTime() < Date.UTC(y, nowTaipei.getUTCMonth(), nowTaipei.getUTCDate()) - 86400000) y += 1;
-    work = work.replace(mShortDate[0], ' ');
-  } else if (mRelDay) {
-    var addMap = { '今天':0,'今日':0,'明天':1,'明日':1,'後天':2,'大後天':3 };
-    var dt = new Date(Date.UTC(y, mo - 1, d + addMap[mRelDay[1]]));
-    y = dt.getUTCFullYear(); mo = dt.getUTCMonth() + 1; d = dt.getUTCDate(); dateFound = true;
-    work = work.replace(mRelDay[0], ' ');
-  } else if (mWeek) {
-    var wMap = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'日':7,'天':7 };
-    var targetW = wMap[mWeek[2]];
-    var curW = nowTaipei.getUTCDay() || 7;
-    var wkOffset = 0;
-    if (mWeek[1].indexOf('下下') === 0) wkOffset = 2;
-    else if (mWeek[1].indexOf('下') === 0) wkOffset = 1;
-    else if (mWeek[1] === '週' || mWeek[1] === '星期') { if (targetW < curW) wkOffset = 1; }
-    var diff = (targetW - curW) + wkOffset * 7;
-    var dt = new Date(Date.UTC(y, mo - 1, d + diff));
-    y = dt.getUTCFullYear(); mo = dt.getUTCMonth() + 1; d = dt.getUTCDate(); dateFound = true;
-    work = work.replace(mWeek[0], ' ');
+  var startDt = new Date(Date.UTC(baseY, baseM - 1, baseD)), endDt = null, dateFound = false, isMultiDay = false;
+  if (mDateRange) {
+    var d1 = resolveDateToken(mDateRange[1], null);
+    var d2 = d1 && resolveDateToken(mDateRange[2], d1);
+    if (d1 && d2 && d2.getTime() >= d1.getTime()) {
+      startDt = d1; endDt = d2; dateFound = true; isMultiDay = d2.getTime() > d1.getTime();
+      work = work.replace(mDateRange[0], ' ');
+    }
+  }
+  if (!dateFound) {
+    var mSingleDate = work.match(new RegExp(dToken));
+    if (mSingleDate) {
+      var d1 = resolveDateToken(mSingleDate[0], null);
+      if (d1) { startDt = d1; dateFound = true; work = work.replace(mSingleDate[0], ' '); }
+    }
   }
 
   var sh = 9, sm = 0, durMin = 60, timeFound = false;
@@ -388,15 +415,12 @@ function smartParse(isAuto) {
     var m = 0;
     if (mStr === '半') m = 30;
     else if (mStr) m = zhNum(mStr.replace(/[:分]/g, '')) || 0;
-    return { h: h, m: m, hasMer: !!mer };
+    return { h: h, m: m };
   }
 
   var tPart = '(上午|早上|中午|下午|晚上|晚間)?\\s*([0-9一二兩三四五六七八九十]{1,2})\\s*(?:點|:|時)\\s*(半|[0-9一二三四五六七八九十]{1,2}分?)?';
-  var rxRange = new RegExp(tPart + '\\s*(?:-|到|至)\\s*' + tPart);
-  var rxSingle = new RegExp(tPart);
-
-  var mRange = work.match(rxRange);
-  var mSingle = !mRange && work.match(rxSingle);
+  var mRange = work.match(new RegExp(tPart + '\\s*(?:-|到|至)\\s*' + tPart));
+  var mSingle = !mRange && work.match(new RegExp(tPart));
 
   if (mRange) {
     var t1 = parseClockToken(mRange[1], mRange[2], mRange[3]);
@@ -411,38 +435,40 @@ function smartParse(isAuto) {
     }
   } else if (mSingle) {
     var t1 = parseClockToken(mSingle[1], mSingle[2], mSingle[3]);
-    if (t1) {
-      sh = t1.h; sm = t1.m;
-      timeFound = true;
-      work = work.replace(mSingle[0], ' ');
+    if (t1) { sh = t1.h; sm = t1.m; timeFound = true; work = work.replace(mSingle[0], ' '); }
+  } else {
+    var mMerOnly = work.match(/(早上|上午|中午|下午|晚上|晚間)/);
+    if (mMerOnly) {
+      var merDefault = { '早上':9,'上午':9,'中午':12,'下午':14,'晚上':19,'晚間':19 };
+      sh = merDefault[mMerOnly[1]]; sm = 0; timeFound = true;
+      work = work.replace(mMerOnly[0], ' ');
     }
   }
 
   var mDur = work.match(/(?:預計|約|為期|共)?\s*(\d+(?:\.\d+)?|[一二兩三四五六七八半])\s*(個?小時|hr|hrs|分鐘|分)/i);
   if (mDur) {
     var val = mDur[1] === '半' ? 0.5 : (isNaN(+mDur[1]) ? zhNum(mDur[1]) : +mDur[1]);
-    if (!isNaN(val) && val > 0) {
-      durMin = mDur[2].indexOf('分') !== -1 ? Math.round(val) : Math.round(val * 60);
-    }
+    if (!isNaN(val) && val > 0) durMin = mDur[2].indexOf('分') !== -1 ? Math.round(val) : Math.round(val * 60);
     work = work.replace(mDur[0], ' ');
   }
 
+  // 4. 地點辨識（優先抓網址、標籤、直接出現的 Google Meet / Zoom / Teams / 線上會議，再到「在/於...」）
   var loc = '';
   var mUrl = work.match(/https?:\/\/[^\s，,。；;）)]+/i);
   var mLocLabel = !mUrl && work.match(/地點\s*:\s*([^\n\r，,。；;]+)/);
-  var mLocRoom = !mUrl && !mLocLabel && work.match(/(?:在|於)\s*([^\s，,。；;！!？?]+?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部|Meet|Zoom|Teams|Webex)[A-Za-z0-9\-一二三四五六七八九十]*)/i);
-  var mLocGeneral = !mUrl && !mLocLabel && !mLocRoom && work.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
+  var mVirtual = !mUrl && !mLocLabel && work.match(/(?:在|於|用|透過)?\s*(Google\s*Meet|MS\s*Teams|Microsoft\s*Teams|Zoom|Teams|Webex|Meet|線上會議|視訊會議)(?:會議)?/i);
+  var mLocRoom = !mUrl && !mLocLabel && !mVirtual && work.match(/(?:在|於)\s*([^\s，,。；;！!？?]+?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部)[A-Za-z0-9\-一二三四五六七八九十]*)/);
+  var mLocGeneral = !mUrl && !mLocLabel && !mVirtual && !mLocRoom && work.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
 
-  if (mUrl) {
-    loc = mUrl[0]; work = work.replace(mUrl[0], ' ');
-  } else if (mLocLabel) {
-    loc = mLocLabel[1].trim(); work = work.replace(mLocLabel[0], ' ');
-  } else if (mLocRoom) {
-    loc = mLocRoom[1]; work = work.replace(mLocRoom[0], ' ');
-  } else if (mLocGeneral) {
-    loc = mLocGeneral[1].replace(/^(開|舉辦|進行|召開)/, '');
-    work = work.replace(mLocGeneral[0], ' ');
+  if (mUrl) { loc = mUrl[0]; work = work.replace(mUrl[0], ' '); }
+  else if (mLocLabel) { loc = mLocLabel[1].trim(); work = work.replace(mLocLabel[0], ' '); }
+  else if (mVirtual) {
+    var rawV = mVirtual[1].trim();
+    loc = /^meet$/i.test(rawV) ? 'Google Meet' : rawV;
+    work = work.replace(mVirtual[0], ' ');
   }
+  else if (mLocRoom) { loc = mLocRoom[1]; work = work.replace(mLocRoom[0], ' '); }
+  else if (mLocGeneral) { loc = mLocGeneral[1].replace(/^(開|舉辦|進行|召開)/, ''); work = work.replace(mLocGeneral[0], ' '); }
 
   var title = explicitTitle || work
     .replace(/【[^】]+】/g, ' ')
@@ -456,14 +482,23 @@ function smartParse(isAuto) {
 
   if (title) document.getElementById('t').value = title;
   if (loc) document.getElementById('l').value = loc;
+  if (extraNotes) document.getElementById('d').value = extraNotes;
 
-  if (dateFound || timeFound) {
+  var autoAllDay = explicitAllDay || isMultiDay || (dateFound && !timeFound);
+  var sDateStr = String(startDt.getUTCFullYear()).padStart(4,'0') + '-' + String(startDt.getUTCMonth()+1).padStart(2,'0') + '-' + String(startDt.getUTCDate()).padStart(2,'0');
+  var eDtFinal = endDt || startDt;
+  var eDateStr = String(eDtFinal.getUTCFullYear()).padStart(4,'0') + '-' + String(eDtFinal.getUTCMonth()+1).padStart(2,'0') + '-' + String(eDtFinal.getUTCDate()).padStart(2,'0');
+
+  if (autoAllDay) {
+    document.getElementById('allDay').checked = true;
+    sessions[0].s = sDateStr + 'T09:00';
+    sessions[0].e = eDateStr + 'T10:00';
+    renderSess();
+  } else if (dateFound || timeFound) {
     document.getElementById('allDay').checked = false;
-    var baseDate = String(y).padStart(4,'0') + '-' + String(mo).padStart(2,'0') + '-' + String(d).padStart(2,'0');
-    var startStr = baseDate + 'T' + String(sh).padStart(2,'0') + ':' + String(sm).padStart(2,'0');
-    var endStr = msToTaipei(taipeiToMs(startStr) + durMin * 60000);
+    var startStr = sDateStr + 'T' + String(sh).padStart(2,'0') + ':' + String(sm).padStart(2,'0');
     sessions[0].s = startStr;
-    sessions[0].e = endStr;
+    sessions[0].e = msToTaipei(taipeiToMs(startStr) + durMin * 60000);
     renderSess();
   }
   updateUI();
@@ -472,7 +507,7 @@ function smartParse(isAuto) {
     stEl.style.display = 'block';
     stEl.style.color = '#047857';
     var parts = [];
-    if (dateFound || timeFound) parts.push(fmtTime(sessions[0].s, sessions[0].e));
+    if (autoAllDay || dateFound || timeFound) parts.push(fmtTime(sessions[0].s, sessions[0].e));
     if (loc) parts.push(loc);
     if (title) parts.push(title);
     stEl.textContent = parts.length ? ('✅ 已填入：' + parts.join(' ｜ ')) : '⚠️ 未偵測到明確日期時間，已將文字整理至名稱';
