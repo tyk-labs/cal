@@ -93,7 +93,7 @@
           <span>&#10024; 智慧貼上自動填表 <span class="smart-hint">（貼上 Line 對話或輸入一句話，按 <b>Enter</b> 立即辨識填入）</span></span>
         </div>
         <div class="smart-row">
-          <textarea id="smartInput" rows="1" placeholder="例如：明天下午3點到4點 在會議室4 吃下午茶（按 Enter 生成）" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smartParse(false);}" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.86rem; background:#fff; resize:vertical;"></textarea>
+          <textarea id="smartInput" rows="1" placeholder="例如：下週三上午10點半 到 12點 在 2樓會議室12 專案審查會議（按 Enter 生成）" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smartParse(false);}" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.86rem; background:#fff; resize:vertical;"></textarea>
           <button type="button" class="btn-sm" style="background:#2563eb; color:#fff; padding:0 11px; font-size:0.78rem;" onclick="smartParse(false)">辨識</button>
         </div>
         <div id="smartStatus" class="smart-status"></div>
@@ -337,7 +337,6 @@ function smartParse(isAuto) {
   var y = nowTaipei.getUTCFullYear(), mo = nowTaipei.getUTCMonth() + 1, d = nowTaipei.getUTCDate();
   var dateFound = false;
 
-  // 0. 優先檢查是否有明確的「主題/主旨/會議名稱：xxx」標籤
   var explicitTitle = '';
   var mExpTitle = work.match(/(?:主題|主旨|會議名稱|活動名稱|事項)\s*:\s*([^\n\r]+)/);
   if (mExpTitle) {
@@ -345,7 +344,6 @@ function smartParse(isAuto) {
     work = work.replace(mExpTitle[0], ' ');
   }
 
-  // 1. 日期辨識
   var mFullDate = work.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?/);
   var mShortDate = !mFullDate && work.match(/(\d{1,2})[\/月](\d{1,2})日?/);
   var mRelDay = work.match(/(今天|今日|明天|明日|後天|大後天)/);
@@ -378,7 +376,6 @@ function smartParse(isAuto) {
     work = work.replace(mWeek[0], ' ');
   }
 
-  // 2. 時間與口語區間辨識（同時支援 15:00-16:00 與 下午3點到4點 / 兩點半至四點）
   var sh = 9, sm = 0, durMin = 60, timeFound = false;
   function parseClockToken(mer, hStr, mStr) {
     var h = zhNum(hStr);
@@ -405,7 +402,6 @@ function smartParse(isAuto) {
     var t1 = parseClockToken(mRange[1], mRange[2], mRange[3]);
     var t2 = parseClockToken(mRange[4] || mRange[1], mRange[5], mRange[6]);
     if (t1 && t2) {
-      // 若起始是下午(如15:00)，結束沒寫上下午且數字較小(如4點)，自動推斷為下午(16:00)
       if (!mRange[4] && t1.h >= 12 && t2.h < 12 && (t2.h + 12) > t1.h) t2.h += 12;
       sh = t1.h; sm = t1.m;
       var diffMin = (t2.h * 60 + t2.m) - (t1.h * 60 + t1.m);
@@ -422,7 +418,6 @@ function smartParse(isAuto) {
     }
   }
 
-  // 3. 時長辨識（例如：預計2小時、1.5小時、90分鐘）
   var mDur = work.match(/(?:預計|約|為期|共)?\s*(\d+(?:\.\d+)?|[一二兩三四五六七八半])\s*(個?小時|hr|hrs|分鐘|分)/i);
   if (mDur) {
     var val = mDur[1] === '半' ? 0.5 : (isNaN(+mDur[1]) ? zhNum(mDur[1]) : +mDur[1]);
@@ -432,7 +427,6 @@ function smartParse(isAuto) {
     work = work.replace(mDur[0], ' ');
   }
 
-  // 4. 地點辨識（精準切出地點＋房號，避免把後面的動作吃進去）
   var loc = '';
   var mUrl = work.match(/https?:\/\/[^\s，,。；;）)]+/i);
   var mLocLabel = !mUrl && work.match(/地點\s*:\s*([^\n\r，,。；;]+)/);
@@ -450,7 +444,6 @@ function smartParse(isAuto) {
     work = work.replace(mLocGeneral[0], ' ');
   }
 
-  // 5. 整理剩餘核心主旨（過濾常見開頭標籤與客套贅字）
   var title = explicitTitle || work
     .replace(/【[^】]+】/g, ' ')
     .replace(/(?:時間|日期)\s*:\s*/g, ' ')
