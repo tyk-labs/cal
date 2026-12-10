@@ -39,17 +39,29 @@
     .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; margin-bottom: 10px; }
     .row2 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 12px; }
     @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
-    .btn { padding: 10px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
-    .btn-green { background: #059669; color: #fff; width: 100%; margin-top: 10px; }
-    .btn-blue { background: #2563eb; color: #fff; width: 100%; margin-top: 10px; }
-    .btn-purple { background: #7c3aed; color: #fff; width: 100%; margin-top: 10px; }
+    
+    /* 緊密相連的三色按鈕群組 */
+    .action-group { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .btn { padding: 11px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.92rem; transition: background 0.15s; }
+    .btn-green { background: #059669; color: #fff; width: 100%; }
+    .btn-green:hover { background: #047857; }
+    .btn-blue { background: #2563eb; color: #fff; width: 100%; }
+    .btn-blue:hover { background: #1d4ed8; }
+    .btn-purple { background: #7c3aed; color: #fff; width: 100%; }
+    .btn-purple:hover { background: #6d28d9; }
+
+    /* 底部可收合的新手提示 */
+    .guide-details { margin-top: 10px; font-size: 0.8rem; color: #64748b; }
+    .guide-details summary { cursor: pointer; user-select: none; color: #475569; font-weight: 600; }
+    .guide-details summary:hover { color: #2563eb; }
+    .guide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin-top: 6px; line-height: 1.55; }
+
     .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 6px; align-items: center; }
     @media (max-width: 600px) { .quick-bar { flex-wrap: wrap; } }
     .btn-sm { background: #e2e8f0; color: #334155; padding: 4px 6px; font-size: 0.75rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
     .btn-sm:hover { background: #cbd5e1; }
     .custom-hr-select { width: auto; padding: 3px 5px; font-size: 0.75rem; font-weight: bold; color: #334155; background: #e2e8f0; border: none; border-radius: 5px; cursor: pointer; white-space: nowrap; }
     .custom-hr-select:hover { background: #cbd5e1; }
-    .hint-note { font-size: 0.78rem; color: #64748b; margin-top: 4px; line-height: 1.4; }
     .url-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 12px; }
     .url-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.82rem; font-weight: bold; color: #475569; }
   </style>
@@ -72,271 +84,4 @@
       <label>地點或線上會議連結</label>
       <input type="text" id="l" placeholder="例如：3F 會議室 或 Meet 連結" oninput="updateUI()">
       <label>會議說明 / 備註</label>
-      <textarea id="d" rows="2" placeholder="輸入議程重點..." oninput="updateUI()"></textarea>
-      <label>預設提醒 (.ics 下載匯入適用)</label>
-      <select id="a" onchange="updateUI()">
-        <option value="0">不提醒</option>
-        <option value="10" selected>活動開始前 10 分鐘</option>
-        <option value="15">活動開始前 15 分鐘</option>
-        <option value="30">活動開始前 30 分鐘</option>
-        <option value="60">活動開始前 1 小時</option>
-      </select>
-
-      <h2 style="margin-top:22px;">
-        <span>2. 會議時段</span>
-        <button class="btn btn-sm" style="margin:0; padding:5px 10px;" onclick="addSess()">＋ 新增場次</button>
-      </h2>
-      <div id="sessList"></div>
-    </div>
-
-    <div class="card">
-      <h2>3. 即時預覽與產出</h2>
-      <div id="preview" style="background:#f8fafc; padding:12px; border-left:4px solid #2563eb; border-radius:6px;"></div>
-      
-      <div class="url-box">
-        <div class="url-box-head">
-          <span>📋 Google 日曆完整直連網址</span>
-          <button class="btn btn-sm" style="margin:0; background:#fff; border:1px solid #cbd5e1;" onclick="copyText('fullUrl')">複製完整網址</button>
-        </div>
-        <textarea id="fullUrl" rows="2" readonly onclick="this.select()" style="font-size:0.78rem; font-family:monospace; background:#fff;"></textarea>
-      </div>
-
-      <button class="btn btn-green" onclick="makeICS()">📥 下載整合版 .ics 檔案（支援多場次一次匯入）</button>
-      <button id="shortUrlBtn" class="btn btn-blue" onclick="copyShort()">🔗 複製壓縮短網址（Line / 傳訊適用）</button>
-      <div id="shortUrlHint" class="hint-note"></div>
-      <button class="btn btn-purple" onclick="copyEmail()">✉️ 複製 Email 通知卡片（隱藏網址，直連 GCal）</button>
-      
-      <div style="margin-top:18px; padding-top:14px; border-top:1px solid #cbd5e1; display:flex; align-items:center; gap:14px;">
-        <div id="qrBox" style="width:140px; height:140px; border:1px solid #cbd5e1; border-radius:8px; padding:4px; background:#fff; flex-shrink:0; display:flex; align-items:center; justify-content:center;"></div>
-        <div style="font-size:0.84rem; color:#475569; line-height:1.5;">
-          <strong style="color:#1e293b; font-size:0.92rem; display:block; margin-bottom:4px;">📱 手機掃碼直入 Google 日曆</strong>
-          投影在會議室螢幕上，同仁使用手機相機掃描即可直接儲存活動。<br>
-          <span style="font-size:0.78rem; color:#64748b;">（註：GCal 單一連結僅支援單場次，多場次時 QR 預設帶入第 1 場）</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script>
-window.onerror = function(msg, src, line) { alert('程式第 ' + line + ' 行發生錯誤：' + msg); };
-
-var TZ = 8 * 3600000;
-var WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
-
-function msToTaipei(ms) {
-  var d = new Date(ms + TZ);
-  var y = String(d.getUTCFullYear()).padStart(4, '0');
-  return y + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0') + 'T' + String(d.getUTCHours()).padStart(2,'0') + ':' + String(d.getUTCMinutes()).padStart(2,'0');
-}
-function taipeiToMs(str) {
-  var a = str.split('T'), d = a[0].split('-'), t = a[1].split(':');
-  return Date.UTC(+d[0], +d[1]-1, +d[2], +t[0], +t[1]) - TZ;
-}
-function toUtcZ(str) {
-  return new Date(taipeiToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-}
-function getWeekdayStr(dateStr) {
-  var p = dateStr.split('-');
-  var dayIdx = new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay();
-  return '(' + WEEKDAYS[dayIdx] + ')';
-}
-function formatTimeWithDay(sStr, eStr) {
-  var s = sStr.split('T'), e = eStr.split('T');
-  var sDay = getWeekdayStr(s[0]);
-  if (s[0] === e[0]) {
-    return s[0] + ' ' + sDay + ' ' + s[1] + ' ~ ' + e[1];
-  }
-  return s[0] + ' ' + sDay + ' ' + s[1] + ' ~ ' + e[0] + ' ' + getWeekdayStr(e[0]) + ' ' + e[1];
-}
-
-var sessions = [];
-function newSess(base) {
-  var startMs = base ? (taipeiToMs(base) + 86400000) : (Math.ceil(Date.now() / 3600000) * 3600000);
-  return { s: msToTaipei(startMs), e: msToTaipei(startMs + 3600000), sub: '' };
-}
-function addSess() { sessions.push(newSess(sessions[sessions.length-1].s)); renderSess(); updateUI(); }
-function delSess(i) { sessions.splice(i, 1); renderSess(); updateUI(); }
-
-// 智慧時間連動（不重畫 DOM，保留鍵盤輸入焦點）
-function syncStart(i, newStart, isBlur) {
-  if (!newStart) return;
-  var yearNum = parseInt(newStart.split('-')[0], 10);
-  // 若使用者正在敲 4 位數年份的前 1~3 碼（例如 0002 或 0020），先不強制覆蓋，等輸入完整或離開欄位再處理
-  if (!isBlur && (isNaN(yearNum) || yearNum < 1900)) return;
-
-  var oldStartMs = taipeiToMs(sessions[i].s);
-  var oldEndMs = taipeiToMs(sessions[i].e);
-  var durationMs = oldEndMs - oldStartMs;
-  if (durationMs <= 0) durationMs = 3600000;
-
-  sessions[i].s = newStart;
-  sessions[i].e = msToTaipei(taipeiToMs(newStart) + durationMs);
-
-  var endInput = document.getElementById('end_' + i);
-  if (endInput) {
-    endInput.value = sessions[i].e;
-    endInput.min = sessions[i].s;
-  }
-  updateUI();
-}
-
-function syncEnd(i, newEnd, isBlur) {
-  if (!newEnd) return;
-  var yearNum = parseInt(newEnd.split('-')[0], 10);
-  if (!isBlur && (isNaN(yearNum) || yearNum < 1900)) return;
-
-  var startMs = taipeiToMs(sessions[i].s);
-  var endMs = taipeiToMs(newEnd);
-  if (endMs <= startMs) {
-    sessions[i].e = msToTaipei(startMs + 3600000);
-    var endInput = document.getElementById('end_' + i);
-    if (endInput) endInput.value = sessions[i].e;
-  } else {
-    sessions[i].e = newEnd;
-  }
-  updateUI();
-}
-
-function addMin(i, m) {
-  if (!m) return;
-  sessions[i].e = msToTaipei(taipeiToMs(sessions[i].s) + (+m) * 60000);
-  var endInput = document.getElementById('end_' + i);
-  if (endInput) endInput.value = sessions[i].e;
-  updateUI();
-}
-
-function resetAll() { sessions = [newSess()]; document.getElementById('t').value=''; document.getElementById('l').value=''; document.getElementById('d').value=''; renderSess(); updateUI(); }
-
-function renderSess() {
-  var html = '';
-  var hrOptions = '<option value="">+自訂時數</option>';
-  for (var h = 1; h <= 8; h++) {
-    hrOptions += '<option value="' + (h * 60) + '">+' + h + ' 小時</option>';
-  }
-
-  for (var i = 0; i < sessions.length; i++) {
-    var x = sessions[i];
-    html += '<div class="sess-box"><div style="display:flex;justify-content:space-between;font-weight:bold;color:#2563eb;margin-bottom:8px;"><span>場次 #' + (i+1) + '</span>' +
-      (sessions.length > 1 ? '<button class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>' : '') + '</div>' +
-      (sessions.length > 1 ? '<input placeholder="子場次標題（選填，將接在主標題後方）" value="'+x.sub+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:8px;">' : '') +
-      '<div class="row2"><div><label style="margin-top:0;">開始 (台北)</label><input id="start_'+i+'" type="datetime-local" value="'+x.s+'" oninput="syncStart('+i+', this.value, false)" onblur="syncStart('+i+', this.value, true)"></div>' +
-      '<div><label style="margin-top:0;">結束 (台北)</label><input id="end_'+i+'" type="datetime-local" value="'+x.e+'" min="'+x.s+'" oninput="syncEnd('+i+', this.value, false)" onblur="syncEnd('+i+', this.value, true)">' +
-      '<div class="quick-bar">' +
-        '<button type="button" class="btn-sm" onclick="addMin('+i+',30)">+30分</button>' +
-        '<button type="button" class="btn-sm" onclick="addMin('+i+',60)">+1小時</button>' +
-        '<button type="button" class="btn-sm" onclick="addMin('+i+',90)">+1.5小時</button>' +
-        '<button type="button" class="btn-sm" onclick="addMin('+i+',120)">+2小時</button>' +
-        '<select class="custom-hr-select" onchange="addMin('+i+', this.value); this.value=\'\';">' + hrOptions + '</select>' +
-      '</div></div></div></div>';
-  }
-  document.getElementById('sessList').innerHTML = html;
-}
-
-function getTitle(i) {
-  var base = document.getElementById('t').value.trim() || '未命名會議';
-  if (sessions.length === 1) return base;
-  return sessions[i].sub.trim() ? (base + ' - ' + sessions[i].sub.trim()) : (base + ' (場次' + (i+1) + ')');
-}
-
-function gcalLink(i) {
-  var u = new URLSearchParams({ action: 'TEMPLATE', text: getTitle(i), dates: toUtcZ(sessions[i].s) + '/' + toUtcZ(sessions[i].e) });
-  var loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim();
-  if (loc) u.set('location', loc);
-  if (desc) u.set('details', desc);
-  return 'https://www.google.com/calendar/event?' + u.toString();
-}
-
-async function shortLink(i) {
-  if (location.protocol === 'file:' || typeof CompressionStream === 'undefined') return gcalLink(i);
-  var payload = [getTitle(i), toUtcZ(sessions[i].s) + '/' + toUtcZ(sessions[i].e), document.getElementById('l').value.trim(), document.getElementById('d').value.trim()];
-  var buf = await new Response(new Blob([JSON.stringify(payload)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
-  var bytes = new Uint8Array(buf), bin = '';
-  for (var k = 0; k < bytes.length; k++) bin += String.fromCharCode(bytes[k]);
-  return location.origin + location.pathname + '?g=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function updateUI() {
-  var title = document.getElementById('t').value.trim() || '（未命名活動）';
-  var loc = document.getElementById('l').value.trim() || '未指定';
-  var pHtml = '<strong style="font-size:1.05rem;">' + title + '</strong><br><small style="color:#475569;">📍 ' + loc + '</small><hr style="margin:8px 0;border:0;border-top:1px solid #cbd5e1;">';
-  var urls = [];
-  for (var i = 0; i < sessions.length; i++) {
-    var link = gcalLink(i);
-    var readableTime = formatTimeWithDay(sessions[i].s, sessions[i].e);
-    urls.push(sessions.length === 1 ? link : ('【' + getTitle(i) + '】\n' + link));
-    pHtml += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:0.86rem;"><span><b>' + getTitle(i) + '</b><br><small style="color:#64748b;">' + readableTime + '</small></span><a href="' + link + '" target="_blank" style="background:#dbeafe;color:#1d4ed8;padding:5px 9px;border-radius:5px;text-decoration:none;font-weight:bold;white-space:nowrap;">➕ 加入GCal</a></div>';
-  }
-  document.getElementById('preview').innerHTML = pHtml;
-  document.getElementById('fullUrl').value = urls.join('\n\n');
-
-  var shortBtn = document.getElementById('shortUrlBtn');
-  var shortHint = document.getElementById('shortUrlHint');
-  if (sessions.length === 1) {
-    shortBtn.textContent = '🔗 複製壓縮短網址（Line / 傳訊適用）';
-    shortHint.textContent = '';
-  } else {
-    shortBtn.textContent = '🔗 複製各場次壓縮短網址（共 ' + sessions.length + ' 場，Line / 傳訊適用）';
-    shortHint.textContent = '※ 因 Google 日曆單一連結僅支援單場活動，多場次時將依序複製各場次的獨立短網址；若需一次匯入全部場次請用上方 .ics 檔。';
-  }
-
-  shortLink(0).then(function(u) {
-    document.getElementById('qrBox').innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=2&data=' + encodeURIComponent(u) + '" style="width:100%;height:100%;object-fit:contain;">';
-  });
-}
-
-function makeICS() {
-  var now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  var alarm = +document.getElementById('a').value;
-  var lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TeamCal//TW//ZH'];
-  for (var i = 0; i < sessions.length; i++) {
-    lines.push('BEGIN:VEVENT','UID:'+Date.now()+i+'@cal','DTSTAMP:'+now,'DTSTART:'+toUtcZ(sessions[i].s),'DTEND:'+toUtcZ(sessions[i].e),'SUMMARY:'+getTitle(i),'LOCATION:'+document.getElementById('l').value.trim(),'DESCRIPTION:'+document.getElementById('d').value.trim().replace(/\n/g,'\\n'));
-    if (alarm > 0) lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Reminder','TRIGGER:-PT'+alarm+'M','END:VALARM');
-    lines.push('END:VEVENT');
-  }
-  lines.push('END:VCALENDAR');
-  var datePrefix = sessions[0].s.split('T')[0].replace(/-/g, '');
-  var safeTitle = (document.getElementById('t').value.trim() || '會議通知').replace(/[\\/:*?"<>|]/g, '_');
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], {type:'text/calendar'}));
-  a.download = datePrefix + '_' + safeTitle + '.ics';
-  a.click();
-}
-
-function copyText(id) { navigator.clipboard.writeText(document.getElementById(id).value); alert('已複製完整直連網址！'); }
-
-async function copyShort() {
-  var out = [];
-  for (var i = 0; i < sessions.length; i++) out.push((sessions.length>1 ? '【'+getTitle(i)+'】\n' : '') + await shortLink(i));
-  await navigator.clipboard.writeText(out.join('\n\n'));
-  alert(sessions.length === 1 ? '已複製壓縮短網址（適合貼到 Line / 傳訊軟體）！' : '已複製全部 ' + sessions.length + ' 場次的獨立壓縮短網址！');
-}
-
-async function copyEmail() {
-  var title = document.getElementById('t').value.trim() || '會議通知';
-  var loc = document.getElementById('l').value.trim() || '詳見會議說明';
-  var html = '', plain = '';
-  if (sessions.length === 1) {
-    var u = gcalLink(0), tStr = formatTimeWithDay(sessions[0].s, sessions[0].e);
-    html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 地點：' + loc + '</small><br><span style="font-size:14px;">🕒 時間：' + tStr + '（台北時間）</span><br><br><a href="' + u + '" style="background:#2563eb;color:#fff;padding:7px 14px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">👉 點此直接加入 Google 日曆</a></div>';
-    plain = '【' + title + '】\n📍 地點：' + loc + '\n🕒 時間：' + tStr + '（台北時間）\n👉 加入 Google 日曆：' + u;
-  } else {
-    var listHtml = '', listPlain = [];
-    for (var i = 0; i < sessions.length; i++) {
-      var u = gcalLink(i), tStr = formatTimeWithDay(sessions[i].s, sessions[i].e);
-      listHtml += '<li style="margin-bottom:5px;"><b>' + getTitle(i) + '</b>（' + tStr + '）— <a href="' + u + '" style="color:#2563eb;font-weight:bold;">➕ 加入 Google 日曆</a></li>';
-      listPlain.push('- ' + getTitle(i) + '（' + tStr + '）：' + u);
-    }
-    html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 地點：' + loc + '</small><ul style="padding-left:18px;margin:8px 0;">' + listHtml + '</ul></div>';
-    plain = '【' + title + '】\n📍 地點：' + loc + '\n' + listPlain.join('\n');
-  }
-  await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'})})]);
-  alert('已複製 Email 通知卡片（內含 Google 官方直連按鈕），請直接貼上信件內文！');
-}
-
-sessions = [newSess()];
-renderSess();
-updateUI();
-</script>
-</body>
-</html>
+      <textarea id="d" rows
