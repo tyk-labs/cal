@@ -51,9 +51,14 @@
     .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 6px; align-items: center; }
     .chip-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
     @media (max-width: 600px) { .quick-bar { flex-wrap: wrap; } }
-    .btn-sm, .custom-hr-select, .loc-chip { background: #e2e8f0; color: #334155; padding: 4px 7px; font-size: 0.75rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
-    .btn-sm:hover, .custom-hr-select:hover, .loc-chip:hover { background: #cbd5e1; }
+    .btn-sm, .custom-hr-select { background: #e2e8f0; color: #334155; padding: 4px 7px; font-size: 0.75rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .btn-sm:hover, .custom-hr-select:hover { background: #cbd5e1; }
     .custom-hr-select { width: auto; padding: 3px 5px; }
+    .chip-pill { display: inline-flex; align-items: center; background: #e2e8f0; color: #334155; border-radius: 5px; font-size: 0.75rem; font-weight: bold; overflow: hidden; }
+    .chip-txt { background: none; border: none; color: inherit; font: inherit; padding: 4px 6px 4px 8px; cursor: pointer; }
+    .chip-txt:hover { background: #cbd5e1; }
+    .chip-del { background: none; border: none; color: #64748b; font-size: 0.78rem; padding: 4px 6px; cursor: pointer; line-height: 1; }
+    .chip-del:hover { background: #fee2e2; color: #dc2626; }
     .top-btn { background: #fff; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.84rem; color: #334155; }
     .top-btn:hover { background: #f8fafc; }
     .allday-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.84rem; font-weight: bold; color: #334155; margin: 0; cursor: pointer; }
@@ -80,8 +85,8 @@
       <div id="titleChips" class="chip-bar" style="display:none;"></div>
 
       <label>地點或線上會議連結</label>
-      <input type="text" id="l" placeholder="點擊下方標籤，或直接輸入地點、線上 Meet 連結..." oninput="updateUI()">
-      <div id="locChips" class="chip-bar"></div>
+      <input type="text" id="l" placeholder="輸入地點、會議室或線上 Meet 連結..." oninput="updateUI()">
+      <div id="locChips" class="chip-bar" style="display:none;"></div>
 
       <label>會議說明 / 備註</label>
       <textarea id="d" rows="2" placeholder="輸入議程重點..." oninput="updateUI()"></textarea>
@@ -130,7 +135,7 @@
 </div>
 <script>
 var TZ = 8 * 3600000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], sessions = [];
-var STORE_KEY = 'teamcal_mem_v1', FIXED_LOCS = ['國科會', '2樓會議室'];
+var STORE_KEY = 'teamcal_mem_v2';
 
 function loadMem() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { titles: [], locs: [], last: null }; }
@@ -148,10 +153,19 @@ function saveMem() {
     if (t && t !== '未命名會議') {
       mem.titles = [t].concat(mem.titles.filter(function(x) { return x !== t; })).slice(0, 3);
     }
-    if (l && FIXED_LOCS.indexOf(l) === -1) {
-      mem.locs = [l].concat(mem.locs.filter(function(x) { return x !== l; })).slice(0, 3);
+    if (l) {
+      mem.locs = [l].concat(mem.locs.filter(function(x) { return x !== l; })).slice(0, 5);
     }
     mem.last = { t: t, l: l, d: d, a: a, ad: ad, durMs: durMs };
+    localStorage.setItem(STORE_KEY, JSON.stringify(mem));
+    renderChips();
+  } catch (e) {}
+}
+function delChip(type, idx) {
+  try {
+    var mem = loadMem();
+    if (type === 'title') mem.titles.splice(idx, 1);
+    if (type === 'loc') mem.locs.splice(idx, 1);
     localStorage.setItem(STORE_KEY, JSON.stringify(mem));
     renderChips();
   } catch (e) {}
@@ -165,18 +179,20 @@ function renderChips() {
   if (tc) {
     if (mem.titles.length) {
       tc.style.display = 'flex';
-      tc.innerHTML = mem.titles.map(function(txt) {
-        return '<button type="button" class="loc-chip" data-val="' + escHtml(txt) + '" onclick="setTitleChip(this.dataset.val)">' + escHtml(txt) + '</button>';
+      tc.innerHTML = mem.titles.map(function(txt, idx) {
+        return '<span class="chip-pill"><button type="button" class="chip-txt" data-val="' + escHtml(txt) + '" onclick="setTitleChip(this.dataset.val)">' + escHtml(txt) + '</button><button type="button" class="chip-del" title="移除此記憶" onclick="delChip(\'title\',' + idx + ')">&times;</button></span>';
       }).join('');
     } else { tc.style.display = 'none'; }
   }
 
   var lc = document.getElementById('locChips');
   if (lc) {
-    var allLocs = FIXED_LOCS.concat(mem.locs).slice(0, 5);
-    lc.innerHTML = allLocs.map(function(txt) {
-      return '<button type="button" class="loc-chip" data-val="' + escHtml(txt) + '" onclick="appendLoc(this.dataset.val)">＋ ' + escHtml(txt) + '</button>';
-    }).join('') + '<span style="font-size:0.75rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
+    if (mem.locs.length) {
+      lc.style.display = 'flex';
+      lc.innerHTML = mem.locs.map(function(txt, idx) {
+        return '<span class="chip-pill"><button type="button" class="chip-txt" data-val="' + escHtml(txt) + '" onclick="appendLoc(this.dataset.val)">＋ ' + escHtml(txt) + '</button><button type="button" class="chip-del" title="移除此記憶" onclick="delChip(\'loc\',' + idx + ')">&times;</button></span>';
+      }).join('') + '<span style="font-size:0.75rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
+    } else { lc.style.display = 'none'; }
   }
 }
 function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
