@@ -29,20 +29,26 @@
     #fastJumpMsg { display: none; text-align: center; padding-top: 25vh; font-size: 1.1rem; color: #475569; }
     html.is-redirecting #mainApp { display: none; }
     html.is-redirecting #fastJumpMsg { display: block; }
-    .wrap { max-width: 1120px; margin: auto; display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 20px; align-items: start; }
-    @media (max-width: 820px) { .wrap { grid-template-columns: 1fr; } }
+    .top-bar { max-width: 1320px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .wrap { max-width: 1320px; margin: auto; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+    @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; } }
     .card { background: #fff; padding: 22px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
     h2 { font-size: 1.08rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
     label { display: block; font-size: 0.85rem; font-weight: bold; margin: 11px 0 4px; color: #334155; }
     input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.94rem; font-family: inherit; }
-    .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+    .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; margin-bottom: 10px; }
+    .row2 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 12px; }
+    @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
     .btn { padding: 10px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
     .btn-green { background: #059669; color: #fff; width: 100%; margin-top: 10px; }
     .btn-blue { background: #2563eb; color: #fff; width: 100%; margin-top: 10px; }
     .btn-purple { background: #7c3aed; color: #fff; width: 100%; margin-top: 10px; }
-    .btn-sm { background: #e2e8f0; color: #334155; padding: 4px 8px; font-size: 0.78rem; margin-top: 5px; margin-right: 4px; }
+    .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 6px; align-items: center; }
+    @media (max-width: 600px) { .quick-bar { flex-wrap: wrap; } }
+    .btn-sm { background: #e2e8f0; color: #334155; padding: 4px 6px; font-size: 0.75rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .btn-sm:hover { background: #cbd5e1; }
+    .custom-hr-select { width: auto; padding: 3px 5px; font-size: 0.75rem; font-weight: bold; color: #334155; background: #e2e8f0; border: none; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+    .custom-hr-select:hover { background: #cbd5e1; }
     .hint-note { font-size: 0.78rem; color: #64748b; margin-top: 4px; line-height: 1.4; }
     .url-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 12px; }
     .url-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.82rem; font-weight: bold; color: #475569; }
@@ -53,7 +59,7 @@
 <div id="fastJumpMsg">📅 正在前往 Google 日曆...</div>
 
 <div id="mainApp">
-  <div style="max-width:1120px; margin:0 auto 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+  <div class="top-bar">
     <h1 style="margin:0; font-size:1.4rem;">📅 團隊行事曆產生器 <span style="font-size:0.78rem; background:#dbeafe; color:#1e40af; padding:3px 9px; border-radius:99px; vertical-align:middle;">台北時間 UTC+8</span></h1>
     <button class="btn" style="background:#fff; border:1px solid #cbd5e1; padding:6px 12px; font-size:0.84rem;" onclick="resetAll()">清空重填</button>
   </div>
@@ -78,7 +84,7 @@
 
       <h2 style="margin-top:22px;">
         <span>2. 會議時段</span>
-        <button class="btn btn-sm" style="margin:0;" onclick="addSess()">＋ 新增場次</button>
+        <button class="btn btn-sm" style="margin:0; padding:5px 10px;" onclick="addSess()">＋ 新增場次</button>
       </h2>
       <div id="sessList"></div>
     </div>
@@ -129,7 +135,6 @@ function taipeiToMs(str) {
 function toUtcZ(str) {
   return new Date(taipeiToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 }
-// 純數學計算台北日期的星期幾，並組出如 "2027-03-29 (一) 10:30 ~ 16:30" 的字串
 function getWeekdayStr(dateStr) {
   var p = dateStr.split('-');
   var dayIdx = new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay();
@@ -151,19 +156,62 @@ function newSess(base) {
 }
 function addSess() { sessions.push(newSess(sessions[sessions.length-1].s)); renderSess(); updateUI(); }
 function delSess(i) { sessions.splice(i, 1); renderSess(); updateUI(); }
-function addMin(i, m) { sessions[i].e = msToTaipei(taipeiToMs(sessions[i].s) + m * 60000); renderSess(); updateUI(); }
+
+function onStartChange(i, newStart) {
+  if (!newStart) return;
+  var oldStartMs = taipeiToMs(sessions[i].s);
+  var oldEndMs = taipeiToMs(sessions[i].e);
+  var durationMs = oldEndMs - oldStartMs;
+  if (durationMs <= 0) durationMs = 3600000;
+  sessions[i].s = newStart;
+  sessions[i].e = msToTaipei(taipeiToMs(newStart) + durationMs);
+  renderSess();
+  updateUI();
+}
+
+function onEndChange(i, newEnd) {
+  if (!newEnd) return;
+  var startMs = taipeiToMs(sessions[i].s);
+  var endMs = taipeiToMs(newEnd);
+  if (endMs <= startMs) {
+    sessions[i].e = msToTaipei(startMs + 3600000);
+    renderSess();
+  } else {
+    sessions[i].e = newEnd;
+  }
+  updateUI();
+}
+
+function addMin(i, m) {
+  if (!m) return;
+  sessions[i].e = msToTaipei(taipeiToMs(sessions[i].s) + (+m) * 60000);
+  renderSess();
+  updateUI();
+}
+
 function resetAll() { sessions = [newSess()]; document.getElementById('t').value=''; document.getElementById('l').value=''; document.getElementById('d').value=''; renderSess(); updateUI(); }
 
 function renderSess() {
   var html = '';
+  var hrOptions = '<option value="">+自訂時數</option>';
+  for (var h = 1; h <= 8; h++) {
+    hrOptions += '<option value="' + (h * 60) + '">+' + h + ' 小時</option>';
+  }
+
   for (var i = 0; i < sessions.length; i++) {
     var x = sessions[i];
     html += '<div class="sess-box"><div style="display:flex;justify-content:space-between;font-weight:bold;color:#2563eb;margin-bottom:8px;"><span>場次 #' + (i+1) + '</span>' +
-      (sessions.length > 1 ? '<button class="btn btn-sm" style="color:#dc2626;margin:0;" onclick="delSess('+i+')">✕ 刪除</button>' : '') + '</div>' +
+      (sessions.length > 1 ? '<button class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>' : '') + '</div>' +
       (sessions.length > 1 ? '<input placeholder="子場次標題（選填，將接在主標題後方）" value="'+x.sub+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:8px;">' : '') +
-      '<div class="row2"><div><label style="margin-top:0;">開始 (台北)</label><input type="datetime-local" value="'+x.s+'" onchange="sessions['+i+'].s=this.value;updateUI()"></div>' +
-      '<div><label style="margin-top:0;">結束 (台北)</label><input type="datetime-local" value="'+x.e+'" onchange="sessions['+i+'].e=this.value;updateUI()">' +
-      '<div><button class="btn btn-sm" onclick="addMin('+i+',30)">+30分</button><button class="btn btn-sm" onclick="addMin('+i+',60)">+1小時</button><button class="btn btn-sm" onclick="addMin('+i+',90)">+1.5小時</button><button class="btn btn-sm" onclick="addMin('+i+',120)">+2小時</button></div></div></div></div>';
+      '<div class="row2"><div><label style="margin-top:0;">開始 (台北)</label><input type="datetime-local" value="'+x.s+'" onchange="onStartChange('+i+', this.value)"></div>' +
+      '<div><label style="margin-top:0;">結束 (台北)</label><input type="datetime-local" value="'+x.e+'" min="'+x.s+'" onchange="onEndChange('+i+', this.value)">' +
+      '<div class="quick-bar">' +
+        '<button type="button" class="btn-sm" onclick="addMin('+i+',30)">+30分</button>' +
+        '<button type="button" class="btn-sm" onclick="addMin('+i+',60)">+1小時</button>' +
+        '<button type="button" class="btn-sm" onclick="addMin('+i+',90)">+1.5小時</button>' +
+        '<button type="button" class="btn-sm" onclick="addMin('+i+',120)">+2小時</button>' +
+        '<select class="custom-hr-select" onchange="addMin('+i+', this.value); this.value=\'\';">' + hrOptions + '</select>' +
+      '</div></div></div></div>';
   }
   document.getElementById('sessList').innerHTML = html;
 }
