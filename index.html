@@ -240,7 +240,40 @@
     }
     .gcal-link-btn:hover { background: #dbeafe; }
 
-    .action-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+    .action-stack { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+
+    /* 完整網址展示框區塊 */
+    .full-url-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .full-url-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .full-url-header span {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #475569;
+    }
+    .full-url-textarea {
+      width: 100%;
+      min-height: 54px;
+      max-height: 90px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #334155;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      resize: vertical;
+      word-break: break-all;
+    }
 
     /* QR Code 與分享區 */
     .qr-section {
@@ -381,12 +414,21 @@
           📥 下載整合版 .ics 檔案（支援 Apple / Outlook / Google）
         </button>
 
-        <!-- 產出 2A：雙重縮短直達 Google 日曆短網址 -->
+        <!-- 產出 2：先提供 Google 日曆完整直連網址欄位 -->
+        <div class="full-url-box">
+          <div class="full-url-header">
+            <span>📋 Google 日曆完整直連網址（無跳轉原生連結）</span>
+            <button type="button" class="btn btn-outline" style="padding: 3px 10px; font-size: 0.78rem;" onclick="copyFullGCalUrl()">複製完整網址</button>
+          </div>
+          <textarea id="fullGCalUrlOutput" class="full-url-textarea" readonly onclick="this.select()"></textarea>
+        </div>
+
+        <!-- 產出 3A：雙重縮短直達 Google 日曆短網址 -->
         <button type="button" class="btn btn-primary" onclick="copyShortGCalUrl()">
           🔗 複製 Google 日曆短網址（壓縮跳板，點開直進 GCal）
         </button>
 
-        <!-- 產出 2B：Email 專用隱藏超連結卡片 -->
+        <!-- 產出 3B：Email 專用隱藏超連結卡片 -->
         <button type="button" class="btn btn-outline" onclick="copyEmailRichText()">
           ✉️ 複製 Email 通知卡片（內含直連按鈕，自動隱藏網址）
         </button>
@@ -421,7 +463,7 @@
     };
 
     /* --------------------------------------------------------------------------
-       0. 安全跳板處理（取代原本會導致畫面全白的 display:none 寫法）
+       0. 安全跳板處理（偵測 ?g= 參數並直接轉址進 Google 日曆）
        -------------------------------------------------------------------------- */
     async function checkAndHandleRedirect() {
       const params = new URLSearchParams(window.location.search);
@@ -430,124 +472,4 @@
 
       const overlay = document.getElementById('redirectOverlay');
       const statusEl = document.getElementById('redirectStatus');
-      const manualBtn = document.getElementById('manualRedirectBtn');
-      overlay.style.display = 'flex';
-
-      try {
-        let base64 = gParam.replace(/-/g, '+').replace(/_/g, '/');
-        while (base64.length % 4) base64 += '=';
-        const binary = atob(base64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        const jsonText = await new Response(stream).text();
-        const data = JSON.parse(jsonText);
-
-        const gcalParams = new URLSearchParams({
-          action: 'TEMPLATE',
-          text: data[0] || '未命名會議',
-          dates: data[1]
-        });
-        if (data[2]) gcalParams.set('location', data[2]);
-        if (data[3]) gcalParams.set('details', data[3]);
-
-        const targetUrl = `https://www.google.com/calendar/event?${gcalParams.toString()}`;
-        manualBtn.href = targetUrl;
-        window.location.replace(targetUrl);
-        return true;
-      } catch (err) {
-        console.error('短網址跳轉解碼失敗:', err);
-        statusEl.textContent = '⚠️ 連結格式異常，無法自動跳轉';
-        manualBtn.style.display = 'none';
-        return false;
-      }
-    }
-
-    /* --------------------------------------------------------------------------
-       1. 初始化函式
-       -------------------------------------------------------------------------- */
-    function initApp() {
-      checkAndHandleRedirect();
-
-      try { localStorage.removeItem('team_ical_gcal_draft_v1'); } catch (e) {}
-
-      try {
-        const savedDraft = localStorage.getItem(STORAGE_KEY);
-        if (savedDraft) {
-          const parsed = JSON.parse(savedDraft);
-          if (
-            parsed &&
-            Array.isArray(parsed.sessions) &&
-            parsed.sessions.length > 0 &&
-            typeof parsed.sessions[0].start === 'string' &&
-            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(parsed.sessions[0].start)
-          ) {
-            state = parsed;
-          }
-        }
-      } catch (e) {
-        console.warn('讀取草稿失敗，使用預設值', e);
-      }
-
-      if (!Array.isArray(state.sessions) || state.sessions.length === 0) {
-        state.sessions = [createDefaultSession()];
-      }
-
-      syncStateToInputs();
-      renderSessions();
-      updatePreviewAndQR();
-    }
-
-    function toTaipeiInputStr(utcTimestampMs) {
-      const shifted = new Date(utcTimestampMs + TAIPEI_OFFSET_MS);
-      const yyyy = shifted.getUTCFullYear();
-      const mm = String(shifted.getUTCMonth() + 1).padStart(2, '0');
-      const dd = String(shifted.getUTCDate()).padStart(2, '0');
-      const hh = String(shifted.getUTCHours()).padStart(2, '0');
-      const min = String(shifted.getUTCMinutes()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-    }
-
-    function parseTaipeiToUtcMs(taipeiStr) {
-      if (!taipeiStr || typeof taipeiStr !== 'string' || !taipeiStr.includes('T')) return Date.now();
-      const [datePart, timePart] = taipeiStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      const [hh, mm] = timePart.split(':').map(Number);
-      if (isNaN(y) || isNaN(m) || isNaN(d) || isNaN(hh) || isNaN(mm)) return Date.now();
-      return Date.UTC(y, m - 1, d, hh, mm, 0) - TAIPEI_OFFSET_MS;
-    }
-
-    function createDefaultSession(baseStartStr = null) {
-      if (baseStartStr && typeof baseStartStr === 'string' && baseStartStr.includes('T')) {
-        const baseUtcMs = parseTaipeiToUtcMs(baseStartStr);
-        const nextStartMs = baseUtcMs + 24 * 60 * 60 * 1000;
-        const nextEndMs = nextStartMs + 60 * 60 * 1000;
-        return {
-          start: toTaipeiInputStr(nextStartMs),
-          end: toTaipeiInputStr(nextEndMs),
-          subTitle: ''
-        };
-      }
-
-      const nowMs = Date.now();
-      const nextHourMs = Math.ceil(nowMs / (60 * 60 * 1000)) * (60 * 60 * 1000);
-      return {
-        start: toTaipeiInputStr(nextHourMs),
-        end: toTaipeiInputStr(nextHourMs + 60 * 60 * 1000),
-        subTitle: ''
-      };
-    }
-
-    /* --------------------------------------------------------------------------
-       2. 表單互動與一鍵加時計算
-       -------------------------------------------------------------------------- */
-    function syncStateToInputs() {
-      document.getElementById('eventTitle').value = state.title || '';
-      document.getElementById('eventLocation').value = state.location || '';
-      document.getElementById('eventDesc').value = state.desc || '';
-      document.getElementById('eventAlarm').value = state.alarm || '10';
-    }
-
-    function handleInput() {
-      state.title = document.getElementById('eventTitle').value
+      const
