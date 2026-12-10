@@ -4,93 +4,118 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>團隊行事曆產生器</title>
+  <script>
+    // 【零閃爍極速跳板】放在 <head> 最頂端，在瀏覽器畫出表單前就攔截並跳轉
+    (function() {
+      var g = new URLSearchParams(location.search).get('g');
+      if (!g) return;
+      document.documentElement.classList.add('is-redirecting');
+      try {
+        var b64 = g.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        var bin = atob(b64), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        new Response(new Blob([arr]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function(txt) {
+          var p = JSON.parse(txt);
+          var u = new URLSearchParams({ action: 'TEMPLATE', text: p[0], dates: p[1] });
+          if (p[2]) u.set('location', p[2]);
+          if (p[3]) u.set('details', p[3]);
+          location.replace('https://www.google.com/calendar/event?' + u.toString());
+        }).catch(function() {
+          document.documentElement.classList.remove('is-redirecting');
+        });
+      } catch (e) {
+        document.documentElement.classList.remove('is-redirecting');
+      }
+    })();
+  </script>
   <style>
-    body { font-family: sans-serif; background: #f1f5f9; color: #1e293b; padding: 20px; margin: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 20px; margin: 0; }
+    
+    /* 跳轉狀態下隱藏表單主體，顯示極簡跳轉提示，完全不閃爍原畫面 */
+    #fastJumpMsg { display: none; text-align: center; padding-top: 25vh; font-size: 1.1rem; color: #475569; }
+    html.is-redirecting #mainApp { display: none; }
+    html.is-redirecting #fastJumpMsg { display: block; }
+
     .wrap { max-width: 1100px; margin: auto; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px; }
     @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
     .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-    h2 { font-size: 1.1rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; }
+    h2 { font-size: 1.1rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
     label { display: block; font-size: 0.85rem; font-weight: bold; margin: 10px 0 4px; }
-    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; }
+    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; font-family: inherit; }
     .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn { padding: 9px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
     .btn-blue { background: #2563eb; color: #fff; width: 100%; margin-top: 8px; }
+    .btn-blue:hover { background: #1d4ed8; }
     .btn-green { background: #059669; color: #fff; width: 100%; margin-top: 8px; }
+    .btn-green:hover { background: #047857; }
     .btn-sm { background: #e2e8f0; color: #334155; padding: 4px 8px; font-size: 0.78rem; margin-top: 5px; margin-right: 4px; }
+    .btn-sm:hover { background: #cbd5e1; }
+    .hint-note { font-size: 0.78rem; color: #64748b; margin-top: 4px; line-height: 1.4; }
   </style>
 </head>
 <body>
 
-<div style="max-width:1100px; margin:0 auto 15px; display:flex; justify-content:space-between; align-items:center;">
-  <h1 style="margin:0; font-size:1.4rem;">📅 團隊行事曆產生器 (台北時間 UTC+8)</h1>
-  <button class="btn" style="background:#fff; border:1px solid #cbd5e1;" onclick="resetAll()">清空重填</button>
-</div>
+<div id="fastJumpMsg">📅 正在前往 Google 日曆...</div>
 
-<div class="wrap">
-  <div class="card">
-    <h2>1. 活動資訊</h2>
-    <label>活動 / 會議名稱 *</label>
-    <input type="text" id="t" placeholder="例如：專題計畫審查會議" oninput="updateUI()">
-    <label>地點或線上會議連結</label>
-    <input type="text" id="l" placeholder="例如：3F 會議室 或 Meet 連結" oninput="updateUI()">
-    <label>會議說明 / 備註</label>
-    <textarea id="d" rows="2" placeholder="輸入議程重点..." oninput="updateUI()"></textarea>
-    <label>預設提醒 (.ics 適用)</label>
-    <select id="a" onchange="updateUI()">
-      <option value="0">不提醒</option>
-      <option value="10" selected>前 10 分鐘</option>
-      <option value="30">前 30 分鐘</option>
-    </select>
-
-    <h2 style="margin-top:20px;">
-      <span>2. 會議時段</span>
-      <button class="btn btn-sm" onclick="addSess()">＋ 新增場次</button>
-    </h2>
-    <div id="sessList"></div>
+<div id="mainApp">
+  <div style="max-width:1100px; margin:0 auto 15px; display:flex; justify-content:space-between; align-items:center;">
+    <h1 style="margin:0; font-size:1.4rem;">📅 團隊行事曆產生器 (台北時間 UTC+8)</h1>
+    <button class="btn" style="background:#fff; border:1px solid #cbd5e1;" onclick="resetAll()">清空重填</button>
   </div>
 
-  <div class="card">
-    <h2>3. 即時預覽與產出</h2>
-    <div id="preview" style="background:#f8fafc; padding:12px; border-left:4px solid #2563eb; border-radius:6px; margin-bottom:12px;"></div>
-    
-    <button class="btn btn-green" onclick="makeICS()">📥 下載整合版 .ics 檔案</button>
-    
-    <label style="margin-top:14px;">📋 Google 日曆完整直連網址：</label>
-    <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.78rem; font-family:monospace;"></textarea>
-    <button class="btn btn-sm" onclick="copyText('fullUrl')">複製完整網址</button>
+  <div class="wrap">
+    <div class="card">
+      <h2>1. 活動資訊</h2>
+      <label>活動 / 會議名稱 *</label>
+      <input type="text" id="t" placeholder="例如：專題計畫審查會議" oninput="updateUI()">
+      <label>地點或線上會議連結</label>
+      <input type="text" id="l" placeholder="例如：3F 會議室 或 Meet 連結" oninput="updateUI()">
+      <label>會議說明 / 備註</label>
+      <textarea id="d" rows="2" placeholder="輸入議程重點..." oninput="updateUI()"></textarea>
+      <label>預設提醒 (.ics 適用)</label>
+      <select id="a" onchange="updateUI()">
+        <option value="0">不提醒</option>
+        <option value="10" selected>前 10 分鐘</option>
+        <option value="30">前 30 分鐘</option>
+      </select>
 
-    <button class="btn btn-blue" onclick="copyShort()">🔗 複製壓縮短網址 (點開直進 GCal)</button>
-    <button class="btn" style="width:100%; margin-top:8px; background:#fff; border:1px solid #cbd5e1;" onclick="copyEmail()">✉️ 複製 Email 通知卡片 (隱藏網址)</button>
-    
-    <div style="margin-top:16px; padding-top:12px; border-top:1px solid #cbd5e1; display:flex; align-items:center; gap:12px;">
-      <div id="qrBox" style="width:100px; height:100px; border:1px solid #cbd5e1; display:flex; align-items:center; justify-content:center;"></div>
-      <div style="font-size:0.82rem; color:#64748b;">📱 手機掃碼直接開啟 Google 日曆儲存活動</div>
+      <h2 style="margin-top:20px;">
+        <span>2. 會議時段</span>
+        <button class="btn btn-sm" onclick="addSess()">＋ 新增場次</button>
+      </h2>
+      <div id="sessList"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. 即時預覽與產出</h2>
+      <div id="preview" style="background:#f8fafc; padding:12px; border-left:4px solid #2563eb; border-radius:6px; margin-bottom:12px;"></div>
+      
+      <button class="btn btn-green" onclick="makeICS()">📥 下載整合版 .ics 檔案（支援多場次一次匯入）</button>
+      
+      <label style="margin-top:14px;">📋 Google 日曆完整直連網址：</label>
+      <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.78rem; font-family:monospace;"></textarea>
+      <button class="btn btn-sm" onclick="copyText('fullUrl')">複製完整網址</button>
+
+      <button id="shortUrlBtn" class="btn btn-blue" onclick="copyShort()">🔗 複製壓縮短網址（點開直進 GCal）</button>
+      <div id="shortUrlHint" class="hint-note"></div>
+
+      <button class="btn" style="width:100%; margin-top:10px; background:#fff; border:1px solid #cbd5e1;" onclick="copyEmail()">✉️ 複製 Email 通知卡片（隱藏網址）</button>
+      
+      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #cbd5e1; display:flex; align-items:center; gap:12px;">
+        <div id="qrBox" style="width:100px; height:100px; border:1px solid #cbd5e1; flex-shrink:0; display:flex; align-items:center; justify-content:center;"></div>
+        <div style="font-size:0.82rem; color:#64748b;">
+          <strong style="color:#1e293b; display:block; margin-bottom:3px;">📱 手機掃碼直入 Google 日曆</strong>
+          掃描即可儲存活動（註：GCal 單一連結僅支援單場次，多場次時 QR 預設帶入第 1 場）。
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
-// 1. 短網址跳板偵測 (?g=...)
-(function() {
-  var g = new URLSearchParams(location.search).get('g');
-  if (!g) return;
-  try {
-    var b64 = g.replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4) b64 += '=';
-    var bin = atob(b64), arr = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    new Response(new Blob([arr]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function(txt) {
-      var p = JSON.parse(txt);
-      var u = new URLSearchParams({ action: 'TEMPLATE', text: p[0], dates: p[1] });
-      if (p[2]) u.set('location', p[2]);
-      if (p[3]) u.set('details', p[3]);
-      location.replace('https://www.google.com/calendar/event?' + u.toString());
-    });
-  } catch (e) {}
-})();
-
-// 2. 純數學台北時間工具
+// 1. 純數學台北時間工具
 var TZ = 8 * 3600000;
 function msToTaipei(ms) {
   var d = new Date(ms + TZ);
@@ -104,7 +129,7 @@ function toUtcZ(str) {
   return new Date(taipeiToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 }
 
-// 3. 狀態與場次管理
+// 2. 狀態與場次管理
 var sessions = [];
 function newSess(base) {
   var startMs = base ? (taipeiToMs(base) + 86400000) : (Math.ceil(Date.now() / 3600000) * 3600000);
@@ -121,7 +146,7 @@ function renderSess() {
     var x = sessions[i];
     html += '<div class="sess-box"><div style="display:flex;justify-content:space-between;font-weight:bold;color:#2563eb;margin-bottom:8px;"><span>場次 #' + (i+1) + '</span>' +
       (sessions.length > 1 ? '<button class="btn btn-sm" style="color:red;" onclick="delSess('+i+')">刪除</button>' : '') + '</div>' +
-      (sessions.length > 1 ? '<input placeholder="子場次標題(選填)" value="'+x.sub+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:8px;">' : '') +
+      (sessions.length > 1 ? '<input placeholder="子場次標題（選填）" value="'+x.sub+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:8px;">' : '') +
       '<div class="row2"><div><label>開始 (台北)</label><input type="datetime-local" value="'+x.s+'" onchange="sessions['+i+'].s=this.value;updateUI()"></div>' +
       '<div><label>結束 (台北)</label><input type="datetime-local" value="'+x.e+'" onchange="sessions['+i+'].e=this.value;updateUI()">' +
       '<div><button class="btn btn-sm" onclick="addMin('+i+',30)">+30分</button><button class="btn btn-sm" onclick="addMin('+i+',60)">+1小時</button><button class="btn btn-sm" onclick="addMin('+i+',120)">+2小時</button></div></div></div></div>';
@@ -164,6 +189,18 @@ function updateUI() {
   }
   document.getElementById('preview').innerHTML = pHtml;
   document.getElementById('fullUrl').value = urls.join('\n\n');
+
+  // 動態更新短網址按鈕文字與說明
+  var shortBtn = document.getElementById('shortUrlBtn');
+  var shortHint = document.getElementById('shortUrlHint');
+  if (sessions.length === 1) {
+    shortBtn.textContent = '🔗 複製壓縮短網址（點開直進 GCal）';
+    shortHint.textContent = '';
+  } else {
+    shortBtn.textContent = '🔗 複製各場次壓縮短網址（共 ' + sessions.length + ' 場，各別直進 GCal）';
+    shortHint.textContent = '※ 因 Google 日曆單一連結僅支援單場活動，多場次時將依序複製各場次的獨立跳轉短網址；若需一次匯入全部場次請用上方 .ics 檔。';
+  }
+
   shortLink(0).then(function(u) {
     document.getElementById('qrBox').innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=' + encodeURIComponent(u) + '" style="width:100%;">';
   });
@@ -190,12 +227,29 @@ async function copyShort() {
   var out = [];
   for (var i = 0; i < sessions.length; i++) out.push((sessions.length>1 ? '【'+getTitle(i)+'】\n' : '') + await shortLink(i));
   await navigator.clipboard.writeText(out.join('\n\n'));
-  alert('已複製壓縮短網址！');
+  alert(sessions.length === 1 ? '已複製壓縮短網址！' : '已複製全部 ' + sessions.length + ' 場次的獨立壓縮短網址！');
 }
 async function copyEmail() {
-  var u = await shortLink(0), title = document.getElementById('t').value.trim() || '會議通知';
-  var html = '<div style="border-left:4px solid #2563eb;padding:10px;background:#f8fafc;"><b>📅 '+title+'</b><br>🕒 '+sessions[0].s.replace('T',' ')+' ~ '+sessions[0].e.split('T')[1]+'<br><br><a href="'+u+'" style="background:#2563eb;color:#fff;padding:6px 12px;text-decoration:none;border-radius:4px;">👉 點此直接加入 Google 日曆</a></div>';
-  await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([title+' '+u],{type:'text/plain'})})]);
+  var title = document.getElementById('t').value.trim() || '會議通知';
+  var loc = document.getElementById('l').value.trim() || '詳見會議說明';
+  var html = '', plain = '';
+  if (sessions.length === 1) {
+    var u = await shortLink(0);
+    var tStr = sessions[0].s.replace('T',' ') + ' ~ ' + sessions[0].e.split('T')[1];
+    html = '<div style="border-left:4px solid #2563eb;padding:12px;background:#f8fafc;font-family:sans-serif;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 ' + loc + '</small><br>🕒 ' + tStr + '（台北時間）<br><br><a href="' + u + '" style="background:#2563eb;color:#fff;padding:6px 12px;text-decoration:none;border-radius:4px;display:inline-block;">👉 點此直接加入 Google 日曆</a></div>';
+    plain = title + '｜' + tStr + '｜' + u;
+  } else {
+    var listHtml = '', listPlain = [];
+    for (var i = 0; i < sessions.length; i++) {
+      var u = await shortLink(i);
+      var tStr = sessions[i].s.replace('T',' ') + ' ~ ' + sessions[i].e.split('T')[1];
+      listHtml += '<li style="margin-bottom:4px;"><b>' + getTitle(i) + '</b>（' + tStr + '）— <a href="' + u + '" style="color:#2563eb;">➕ 加入 Google 日曆</a></li>';
+      listPlain.push(getTitle(i) + '（' + tStr + '）：' + u);
+    }
+    html = '<div style="border-left:4px solid #2563eb;padding:12px;background:#f8fafc;font-family:sans-serif;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 ' + loc + '</small><ul style="padding-left:18px;margin:8px 0;">' + listHtml + '</ul></div>';
+    plain = title + '\n' + listPlain.join('\n');
+  }
+  await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'})})]);
   alert('已複製 Email 通知卡片，請直接貼上信件內文！');
 }
 
