@@ -438,4 +438,52 @@ function makeICS() {
     var dtEndLine = allDay ? ('DTEND;VALUE=DATE:' + toDateCompact(sessions[i].e, 1)) : ('DTEND:' + toUtcZ(sessions[i].e));
     lines.push('BEGIN:VEVENT','UID:'+Date.now()+i+'@cal','DTSTAMP:'+now, dtStartLine, dtEndLine, 'SUMMARY:'+getTitle(i),'LOCATION:'+document.getElementById('l').value.trim(),'DESCRIPTION:'+document.getElementById('d').value.trim().replace(/\n/g,'\\n'));
     if (alarm > 0) lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Reminder','TRIGGER:-PT'+alarm+'M','END:VALARM');
-    lines.push('END
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  var datePrefix = sessions[0].s.split('T')[0].replace(/-/g, '');
+  var safeTitle = (document.getElementById('t').value.trim() || '會議通知').replace(/[\\/:*?"<>|]/g, '_');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], {type:'text/calendar'}));
+  a.download = datePrefix + '_' + safeTitle + '.ics';
+  a.click();
+}
+
+function copyText(id) { navigator.clipboard.writeText(document.getElementById(id).value); alert('已複製完整直連網址！'); }
+
+async function copyShort() {
+  var out = [];
+  for (var i = 0; i < sessions.length; i++) out.push((sessions.length>1 ? '【'+getTitle(i)+'】\n' : '') + await shortLink(i));
+  await navigator.clipboard.writeText(out.join('\n\n'));
+  alert(sessions.length === 1 ? '已複製壓縮短網址（適合貼到 Line / Chat 群組）！' : '已複製全部 ' + sessions.length + ' 場次的獨立壓縮短網址！');
+}
+
+async function copyEmail() {
+  var title = document.getElementById('t').value.trim() || '會議通知';
+  var loc = document.getElementById('l').value.trim() || '詳見會議說明';
+  var html = '', plain = '';
+  var tzNote = isAllDay() ? '' : '（台北時間）';
+  if (sessions.length === 1) {
+    var u = gcalLink(0), tStr = formatTimeWithDay(sessions[0].s, sessions[0].e);
+    html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 地點：' + loc + '</small><br><span style="font-size:14px;">🕒 時間：' + tStr + tzNote + '</span><br><br><a href="' + u + '" style="background:#2563eb;color:#fff;padding:7px 14px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">👉 點此直接加入 Google 日曆</a></div>';
+    plain = '【' + title + '】\n📍 地點：' + loc + '\n🕒 時間：' + tStr + tzNote + '\n👉 加入 Google 日曆：' + u;
+  } else {
+    var listHtml = '', listPlain = [];
+    for (var i = 0; i < sessions.length; i++) {
+      var u = gcalLink(i), tStr = formatTimeWithDay(sessions[i].s, sessions[i].e);
+      listHtml += '<li style="margin-bottom:5px;"><b>' + getTitle(i) + '</b>（' + tStr + '）— <a href="' + u + '" style="color:#2563eb;font-weight:bold;">➕ 加入 Google 日曆</a></li>';
+      listPlain.push('- ' + getTitle(i) + '（' + tStr + '）：' + u);
+    }
+    html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 地點：' + loc + '</small><ul style="padding-left:18px;margin:8px 0;">' + listHtml + '</ul></div>';
+    plain = '【' + title + '】\n📍 地點：' + loc + '\n' + listPlain.join('\n');
+  }
+  await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'})})]);
+  alert('已複製 Email 通知卡片（內含 Google 官方直連按鈕），請直接貼上信件內文！');
+}
+
+sessions = [newSess()];
+renderSess();
+updateUI();
+</script>
+</body>
+</html>
