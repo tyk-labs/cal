@@ -54,9 +54,12 @@
     .btn-sm, .custom-hr-select { background: #e2e8f0; color: #334155; padding: 4px 7px; font-size: 0.75rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
     .btn-sm:hover, .custom-hr-select:hover { background: #cbd5e1; }
     .custom-hr-select { width: auto; padding: 3px 5px; }
-    .chip-pill { display: inline-flex; align-items: center; background: #e2e8f0; color: #334155; border-radius: 5px; font-size: 0.75rem; font-weight: bold; overflow: hidden; }
-    .chip-txt { background: none; border: none; color: inherit; font: inherit; padding: 4px 6px 4px 8px; cursor: pointer; }
-    .chip-txt:hover { background: #cbd5e1; }
+    .chip-pill { display: inline-flex; align-items: center; background: #e2e8f0; color: #334155; border: 1px solid transparent; border-radius: 5px; font-size: 0.75rem; font-weight: bold; overflow: hidden; }
+    .chip-pill.pinned { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .chip-pin { background: none; border: none; font-size: 0.72rem; padding: 4px 3px 4px 6px; cursor: pointer; opacity: 0.42; transition: opacity 0.15s; line-height: 1; }
+    .chip-pin:hover, .chip-pill.pinned .chip-pin { opacity: 1; }
+    .chip-txt { background: none; border: none; color: inherit; font: inherit; padding: 4px 5px; cursor: pointer; }
+    .chip-txt:hover { background: rgba(0,0,0,0.06); }
     .chip-del { background: none; border: none; color: #64748b; font-size: 0.78rem; padding: 4px 6px; cursor: pointer; line-height: 1; }
     .chip-del:hover { background: #fee2e2; color: #dc2626; }
     .top-btn { background: #fff; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.84rem; color: #334155; }
@@ -135,11 +138,34 @@
 </div>
 <script>
 var TZ = 8 * 3600000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], sessions = [];
-var STORE_KEY = 'teamcal_mem_v2';
+var STORE_KEY = 'teamcal_mem_v3';
 
+function normList(arr) {
+  return (arr || []).map(function(x) { return typeof x === 'string' ? { v: x, p: false } : x; });
+}
+function sortAndTrim(arr, max) {
+  var pinned = arr.filter(function(x) { return x.p; });
+  var unpinned = arr.filter(function(x) { return !x.p; });
+  return pinned.concat(unpinned).slice(0, max);
+}
 function loadMem() {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || { titles: [], locs: [], last: null }; }
-  catch (e) { return { titles: [], locs: [], last: null }; }
+  try {
+    var raw = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (!raw) {
+      var v2 = JSON.parse(localStorage.getItem('teamcal_mem_v2'));
+      if (v2) raw = { titles: normList(v2.titles), locs: normList(v2.locs), last: v2.last };
+    }
+    if (!raw) return { titles: [], locs: [], last: null };
+    return { titles: normList(raw.titles), locs: normList(raw.locs), last: raw.last || null };
+  } catch (e) { return { titles: [], locs: [], last: null }; }
+}
+function upsertItem(list, val, max) {
+  var existing = list.find(function(x) { return x.v === val; });
+  var rest = list.filter(function(x) { return x.v !== val; });
+  if (existing && existing.p) {
+    return sortAndTrim([existing].concat(rest), max);
+  }
+  return sortAndTrim([{ v: val, p: false }].concat(rest), max);
 }
 function saveMem() {
   try {
@@ -150,15 +176,25 @@ function saveMem() {
     var a = document.getElementById('a').value;
     var ad = isAllDay();
     var durMs = Math.max(1800000, taipeiToMs(sessions[0].e) - taipeiToMs(sessions[0].s));
-    if (t && t !== '未命名會議') {
-      mem.titles = [t].concat(mem.titles.filter(function(x) { return x !== t; })).slice(0, 3);
-    }
-    if (l) {
-      mem.locs = [l].concat(mem.locs.filter(function(x) { return x !== l; })).slice(0, 5);
-    }
+    if (t && t !== '未命名會議') mem.titles = upsertItem(mem.titles, t, 3);
+    if (l) mem.locs = upsertItem(mem.locs, l, 5);
     mem.last = { t: t, l: l, d: d, a: a, ad: ad, durMs: durMs };
     localStorage.setItem(STORE_KEY, JSON.stringify(mem));
     renderChips();
+  } catch (e) {}
+}
+function togglePin(type, idx) {
+  try {
+    var mem = loadMem();
+    var list = type === 'title' ? mem.titles : mem.locs;
+    var max = type === 'title' ? 3 : 5;
+    if (list[idx]) {
+      list[idx].p = !list[idx].p;
+      if (type === 'title') mem.titles = sortAndTrim(list, max);
+      else mem.locs = sortAndTrim(list, max);
+      localStorage.setItem(STORE_KEY, JSON.stringify(mem));
+      renderChips();
+    }
   } catch (e) {}
 }
 function delChip(type, idx) {
@@ -179,8 +215,10 @@ function renderChips() {
   if (tc) {
     if (mem.titles.length) {
       tc.style.display = 'flex';
-      tc.innerHTML = mem.titles.map(function(txt, idx) {
-        return '<span class="chip-pill"><button type="button" class="chip-txt" data-val="' + escHtml(txt) + '" onclick="setTitleChip(this.dataset.val)">' + escHtml(txt) + '</button><button type="button" class="chip-del" title="移除此記憶" onclick="delChip(\'title\',' + idx + ')">&times;</button></span>';
+      tc.innerHTML = mem.titles.map(function(item, idx) {
+        var cls = item.p ? 'chip-pill pinned' : 'chip-pill';
+        var pinTitle = item.p ? '取消釘選' : '釘選常用（置頂且不被擠掉）';
+        return '<span class="' + cls + '"><button type="button" class="chip-pin" title="' + pinTitle + '" onclick="togglePin(\'title\',' + idx + ')">&#128204;</button><button type="button" class="chip-txt" data-val="' + escHtml(item.v) + '" onclick="setTitleChip(this.dataset.val)">' + escHtml(item.v) + '</button><button type="button" class="chip-del" title="移除此記憶" onclick="delChip(\'title\',' + idx + ')">&times;</button></span>';
       }).join('');
     } else { tc.style.display = 'none'; }
   }
@@ -189,8 +227,10 @@ function renderChips() {
   if (lc) {
     if (mem.locs.length) {
       lc.style.display = 'flex';
-      lc.innerHTML = mem.locs.map(function(txt, idx) {
-        return '<span class="chip-pill"><button type="button" class="chip-txt" data-val="' + escHtml(txt) + '" onclick="appendLoc(this.dataset.val)">＋ ' + escHtml(txt) + '</button><button type="button" class="chip-del" title="移除此記憶" onclick="delChip(\'loc\',' + idx + ')">&times;</button></span>';
+      lc.innerHTML = mem.locs.map(function(item, idx) {
+        var cls = item.p ? 'chip-pill pinned' : 'chip-pill';
+        var pinTitle = item.p ? '取消釘選' : '釘選常用（置頂且不被擠掉）';
+        return '<span class="' + cls + '"><button type="button" class="chip-pin" title="' + pinTitle + '" onclick="togglePin(\'loc\',' + idx + ')">&#128204;</button><button type="button" class="chip-txt" data-val="' + escHtml(item.v) + '" onclick="appendLoc(this.dataset.val)">＋ ' + escHtml(item.v) + '</button><button type="button" class="chip-del" title="移除此記憶" onclick="delChip(\'loc\',' + idx + ')">&times;</button></span>';
       }).join('') + '<span style="font-size:0.75rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
     } else { lc.style.display = 'none'; }
   }
