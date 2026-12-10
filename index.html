@@ -5,44 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>團隊行事曆產生器 | iCal & Google Calendar</title>
 
-  <!-- ==========================================================================
-       【前置極速跳板】若網址帶有 ?g= 參數，在畫面渲染前直接解壓並跳轉進 Google 日曆
-       ========================================================================== -->
-  <script>
-    (async function handleInstantRedirect() {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const gParam = params.get('g');
-        if (!gParam) return;
-
-        document.documentElement.style.display = 'none';
-
-        let base64 = gParam.replace(/-/g, '+').replace(/_/g, '/');
-        while (base64.length % 4) base64 += '=';
-        const binary = atob(base64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        const jsonText = await new Response(stream).text();
-        const data = JSON.parse(jsonText);
-
-        const gcalParams = new URLSearchParams({
-          action: 'TEMPLATE',
-          text: data[0] || '未命名會議',
-          dates: data[1]
-        });
-        if (data[2]) gcalParams.set('location', data[2]);
-        if (data[3]) gcalParams.set('details', data[3]);
-
-        window.location.replace(`https://www.google.com/calendar/event?${gcalParams.toString()}`);
-      } catch (err) {
-        document.documentElement.style.display = '';
-        console.error('短網址跳轉解碼失敗:', err);
-      }
-    })();
-  </script>
-
   <style>
     /* ==========================================================================
        【區塊一：樣式設計】CSS 變數與左右雙欄響應式版面
@@ -320,9 +282,32 @@
       z-index: 999;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* 短網址跳轉遮罩層（永遠不會全白，附帶手動備用按鈕） */
+    #redirectOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #f8fafc;
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
   </style>
 </head>
 <body>
+
+  <!-- 安全跳轉遮罩層 -->
+  <div id="redirectOverlay">
+    <div style="font-size: 2.5rem; margin-bottom: 12px;">📅</div>
+    <h2 id="redirectStatus" style="margin-bottom: 8px; color: #1e293b;">正在為您開啟 Google 日曆...</h2>
+    <p style="color: #64748b; font-size: 0.92rem; margin-bottom: 20px;">若瀏覽器未自動跳轉，請點擊下方按鈕直接開啟</p>
+    <a id="manualRedirectBtn" href="#" class="btn btn-primary" style="width: auto; padding: 12px 24px;">👉 前往 Google 日曆儲存活動</a>
+    <button type="button" class="btn btn-outline" style="margin-top: 12px;" onclick="document.getElementById('redirectOverlay').style.display='none'">返回行事曆產生器</button>
+  </div>
 
   <header>
     <h1>📅 團隊行事曆產生器</h1>
@@ -424,7 +409,6 @@
        【區塊三：核心邏輯】狀態管理、台北時間計算、ICS組裝、雙重縮短直連引擎
        ========================================================================== -->
   <script>
-    // 升級草稿版號為 v2，徹底隔離舊版可能殘留的異常 localStorage 資料
     const STORAGE_KEY = 'team_ical_gcal_draft_v2';
     const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -437,10 +421,55 @@
     };
 
     /* --------------------------------------------------------------------------
-       1. 初始化函式（直接執行並掛載容錯，確保 100% 畫出會議時段表單）
+       0. 安全跳板處理（取代原本會導致畫面全白的 display:none 寫法）
+       -------------------------------------------------------------------------- */
+    async function checkAndHandleRedirect() {
+      const params = new URLSearchParams(window.location.search);
+      const gParam = params.get('g');
+      if (!gParam) return false;
+
+      const overlay = document.getElementById('redirectOverlay');
+      const statusEl = document.getElementById('redirectStatus');
+      const manualBtn = document.getElementById('manualRedirectBtn');
+      overlay.style.display = 'flex';
+
+      try {
+        let base64 = gParam.replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4) base64 += '=';
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        const jsonText = await new Response(stream).text();
+        const data = JSON.parse(jsonText);
+
+        const gcalParams = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: data[0] || '未命名會議',
+          dates: data[1]
+        });
+        if (data[2]) gcalParams.set('location', data[2]);
+        if (data[3]) gcalParams.set('details', data[3]);
+
+        const targetUrl = `https://www.google.com/calendar/event?${gcalParams.toString()}`;
+        manualBtn.href = targetUrl;
+        window.location.replace(targetUrl);
+        return true;
+      } catch (err) {
+        console.error('短網址跳轉解碼失敗:', err);
+        statusEl.textContent = '⚠️ 連結格式異常，無法自動跳轉';
+        manualBtn.style.display = 'none';
+        return false;
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       1. 初始化函式
        -------------------------------------------------------------------------- */
     function initApp() {
-      // 順手清除舊版 v1 可能殘留的壞資料
+      checkAndHandleRedirect();
+
       try { localStorage.removeItem('team_ical_gcal_draft_v1'); } catch (e) {}
 
       try {
@@ -521,381 +550,4 @@
     }
 
     function handleInput() {
-      state.title = document.getElementById('eventTitle').value;
-      state.location = document.getElementById('eventLocation').value;
-      state.desc = document.getElementById('eventDesc').value;
-      state.alarm = document.getElementById('eventAlarm').value;
-      saveDraft();
-      updatePreviewAndQR();
-    }
-
-    function addSession() {
-      const lastSession = state.sessions[state.sessions.length - 1];
-      state.sessions.push(createDefaultSession(lastSession ? lastSession.start : null));
-      saveDraft();
-      renderSessions();
-      updatePreviewAndQR();
-    }
-
-    function removeSession(index) {
-      if (state.sessions.length <= 1) return;
-      state.sessions.splice(index, 1);
-      saveDraft();
-      renderSessions();
-      updatePreviewAndQR();
-    }
-
-    function updateSessionField(index, field, value) {
-      state.sessions[index][field] = value;
-      if (field === 'start' && state.sessions[index].end < value) {
-        addDuration(index, 60);
-        return;
-      }
-      saveDraft();
-      updatePreviewAndQR();
-    }
-
-    function addDuration(index, minutesToAdd) {
-      const startVal = state.sessions[index].start;
-      if (!startVal) return;
-      const startUtcMs = parseTaipeiToUtcMs(startVal);
-      const endUtcMs = startUtcMs + minutesToAdd * 60 * 1000;
-      state.sessions[index].end = toTaipeiInputStr(endUtcMs);
-      saveDraft();
-      renderSessions();
-      updatePreviewAndQR();
-    }
-
-    function saveDraft() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
-    }
-
-    function resetForm() {
-      if (!confirm('確定要清空目前填寫的所有欄位嗎？')) return;
-      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-      state = {
-        title: '',
-        location: '',
-        desc: '',
-        alarm: '10',
-        sessions: [createDefaultSession()]
-      };
-      syncStateToInputs();
-      renderSessions();
-      updatePreviewAndQR();
-      showToast('🗑️ 已清空表單');
-    }
-
-    function renderSessions() {
-      const container = document.getElementById('sessionsContainer');
-      if (!container) return;
-      container.innerHTML = '';
-
-      state.sessions.forEach((sess, idx) => {
-        const card = document.createElement('div');
-        card.className = 'session-card';
-        card.innerHTML = `
-          <div class="session-header">
-            <span>場次 #${idx + 1}</span>
-            ${state.sessions.length > 1 ? `<button type="button" class="btn btn-danger-text" onclick="removeSession(${idx})">✕ 刪除此場次</button>` : ''}
-          </div>
-          ${state.sessions.length > 1 ? `
-            <div class="form-group">
-              <label>子場次標題（選填，將接在主標題後方）</label>
-              <input type="text" placeholder="例如：第一階段需求訪談" value="${escapeHtml(sess.subTitle || '')}" oninput="updateSessionField(${idx}, 'subTitle', this.value)" />
-            </div>
-          ` : ''}
-          <div class="time-grid">
-            <div>
-              <label>開始時間 (台北時間)</label>
-              <input type="datetime-local" value="${sess.start}" onchange="updateSessionField(${idx}, 'start', this.value)" />
-            </div>
-            <div>
-              <label>結束時間 (台北時間)</label>
-              <input type="datetime-local" value="${sess.end}" onchange="updateSessionField(${idx}, 'end', this.value)" />
-              <div class="quick-duration">
-                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 30)">+30分</button>
-                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 60)">+1小時</button>
-                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 90)">+1.5小時</button>
-                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 120)">+2小時</button>
-              </div>
-            </div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    /* --------------------------------------------------------------------------
-       3. 時間轉換核心：台北時間 (UTC+8) -> 標準 UTC 字串 (YYYYMMDDTHHMMSSZ)
-       -------------------------------------------------------------------------- */
-    function taipeiToUtcCompact(taipeiLocalStr) {
-      const utcMs = parseTaipeiToUtcMs(taipeiLocalStr);
-      return new Date(utcMs).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-    }
-
-    function getFullTitle(sess, idx) {
-      const base = state.title.trim() || '未命名會議';
-      if (state.sessions.length > 1 && sess.subTitle && sess.subTitle.trim()) {
-        return `${base} - ${sess.subTitle.trim()}`;
-      }
-      return state.sessions.length > 1 ? `${base} (場次 ${idx + 1})` : base;
-    }
-
-    function formatReadableTaipei(startStr, endStr) {
-      if (!startStr || !endStr) return '時間未設定';
-      const [sDate, sTime] = startStr.split('T');
-      const [eDate, eTime] = endStr.split('T');
-      return sDate === eDate ? `${sDate} ${sTime} ~ ${eTime}` : `${sDate} ${sTime} ~ ${eDate} ${eTime}`;
-    }
-
-    /* --------------------------------------------------------------------------
-       4. 雙重縮短直連引擎（第一層：GCal 最短參數；第二層：自有壓縮跳板 ?g=）
-       -------------------------------------------------------------------------- */
-    function buildDirectGCalUrl(sess, idx) {
-      const fullTitle = getFullTitle(sess, idx);
-      const startUtc = taipeiToUtcCompact(sess.start);
-      const endUtc = taipeiToUtcCompact(sess.end);
-
-      const params = new URLSearchParams({
-        action: 'TEMPLATE',
-        text: fullTitle,
-        dates: `${startUtc}/${endUtc}`
-      });
-
-      if (state.location.trim()) params.set('location', state.location.trim());
-      if (state.desc.trim()) params.set('details', state.desc.trim());
-
-      return `https://www.google.com/calendar/event?${params.toString()}`;
-    }
-
-    async function buildBestGCalShortUrl(sess, idx) {
-      if (window.location.protocol === 'file:' || typeof CompressionStream === 'undefined') {
-        return buildDirectGCalUrl(sess, idx);
-      }
-
-      const payload = [
-        getFullTitle(sess, idx),
-        `${taipeiToUtcCompact(sess.start)}/${taipeiToUtcCompact(sess.end)}`,
-        state.location.trim(),
-        state.desc.trim()
-      ];
-
-      const jsonStr = JSON.stringify(payload);
-      const stream = new Blob([jsonStr]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-      const compressedBuffer = await new Response(stream).arrayBuffer();
-      const bytes = new Uint8Array(compressedBuffer);
-
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-      const base64Url = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-      const baseUrl = window.location.origin + window.location.pathname;
-      return `${baseUrl}?g=${base64Url}`;
-    }
-
-    let qrDebounceTimer = null;
-    function updatePreviewAndQR() {
-      document.getElementById('prevTitle').textContent = state.title.trim() || '（未命名活動）';
-      document.getElementById('prevLocation').textContent = `📍 地點：${state.location.trim() || '未指定'}`;
-      const alarmMin = parseInt(state.alarm, 10);
-      document.getElementById('prevAlarm').textContent = alarmMin > 0 ? `🔔 提醒：活動開始前 ${alarmMin} 分鐘` : '🔔 提醒：無';
-
-      const listEl = document.getElementById('prevSessionsList');
-      listEl.innerHTML = '';
-
-      state.sessions.forEach((sess, idx) => {
-        const gcalUrl = buildDirectGCalUrl(sess, idx);
-        const item = document.createElement('div');
-        item.className = 'preview-session-item';
-        item.innerHTML = `
-          <div>
-            <div style="font-weight: 600; font-size: 0.9rem;">${escapeHtml(getFullTitle(sess, idx))}</div>
-            <div style="font-size: 0.82rem; color: var(--text-muted);">${formatReadableTaipei(sess.start, sess.end)} (台北)</div>
-          </div>
-          <a href="${gcalUrl}" target="_blank" rel="noopener" class="gcal-link-btn">➕ 加入 Google 日曆</a>
-        `;
-        listEl.appendChild(item);
-      });
-
-      clearTimeout(qrDebounceTimer);
-      qrDebounceTimer = setTimeout(updateQRCode, 400);
-    }
-
-    /* --------------------------------------------------------------------------
-       5. RFC 5545 標準 .ics 檔案組裝與下載
-       -------------------------------------------------------------------------- */
-    function escapeICS(str) {
-      return (str || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/;/g, '\\;')
-        .replace(/,/g, '\\,')
-        .replace(/\r?\n/g, '\\n');
-    }
-
-    function downloadICS() {
-      const nowUtc = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      const alarmMin = parseInt(state.alarm, 10);
-
-      let icsLines = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//TeamCalendarGen//TW//ZH',
-        'CALSCALE:GREGORIAN',
-        'METHOD:PUBLISH',
-        'X-WR-TIMEZONE:Asia/Taipei'
-      ];
-
-      state.sessions.forEach((sess, idx) => {
-        const uid = `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}@teamcal`;
-        const dtStart = taipeiToUtcCompact(sess.start);
-        const dtEnd = taipeiToUtcCompact(sess.end);
-        const summary = escapeICS(getFullTitle(sess, idx));
-        const location = escapeICS(state.location.trim());
-        const description = escapeICS(state.desc.trim());
-
-        icsLines.push(
-          'BEGIN:VEVENT',
-          `UID:${uid}`,
-          `DTSTAMP:${nowUtc}`,
-          `DTSTART:${dtStart}`,
-          `DTEND:${dtEnd}`,
-          `SUMMARY:${summary}`,
-          `LOCATION:${location}`,
-          `DESCRIPTION:${description}`
-        );
-
-        if (alarmMin > 0) {
-          icsLines.push(
-            'BEGIN:VALARM',
-            'ACTION:DISPLAY',
-            'DESCRIPTION:Reminder',
-            `TRIGGER:-PT${alarmMin}M`,
-            'END:VALARM'
-          );
-        }
-
-        icsLines.push('END:VEVENT');
-      });
-
-      icsLines.push('END:VCALENDAR');
-
-      const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const safeFileName = (state.title.trim() || 'meeting').replace(/[\\/:*?"<>|]/g, '_');
-      a.href = url;
-      a.download = `${safeFileName}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('📥 已下載 .ics 行事曆檔案！');
-    }
-
-    /* --------------------------------------------------------------------------
-       6. 複製短網址 & Email 通知卡片
-       -------------------------------------------------------------------------- */
-    async function copyShortGCalUrl() {
-      if (state.sessions.length === 1) {
-        const shortUrl = await buildBestGCalShortUrl(state.sessions[0], 0);
-        await navigator.clipboard.writeText(shortUrl);
-        showToast(`🔗 已複製 Google 日曆短網址（共 ${shortUrl.length} 字元）！`);
-      } else {
-        const lines = [];
-        for (let i = 0; i < state.sessions.length; i++) {
-          const sess = state.sessions[i];
-          const url = await buildBestGCalShortUrl(sess, i);
-          lines.push(`【${getFullTitle(sess, i)}】${formatReadableTaipei(sess.start, sess.end)}\n${url}`);
-        }
-        await navigator.clipboard.writeText(lines.join('\n\n'));
-        showToast(`🔗 已複製 ${state.sessions.length} 場次的 Google 日曆短網址！`);
-      }
-    }
-
-    async function copyEmailRichText() {
-      const title = state.title.trim() || '團隊會議通知';
-      const location = state.location.trim() || '詳見會議說明';
-
-      let sessionsHtml = '';
-      let sessionsPlain = '';
-
-      if (state.sessions.length === 1) {
-        const shortUrl = await buildBestGCalShortUrl(state.sessions[0], 0);
-        const timeStr = formatReadableTaipei(state.sessions[0].start, state.sessions[0].end);
-        sessionsHtml = `
-          <div style="font-size: 14px; color: #334155; margin: 8px 0;">🕒 時間：${timeStr}（台北時間）</div>
-          <div style="margin-top: 12px;">
-            <a href="${shortUrl}" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 8px 14px; border-radius: 5px; font-weight: bold; font-size: 14px;">👉 點此直接加入 Google 日曆</a>
-          </div>
-        `;
-        sessionsPlain = `🕒 時間：${timeStr}（台北時間）\n👉 加入 Google 日曆：${shortUrl}`;
-      } else {
-        const htmlArr = [];
-        const plainArr = [];
-        for (let i = 0; i < state.sessions.length; i++) {
-          const s = state.sessions[i];
-          const shortUrl = await buildBestGCalShortUrl(s, i);
-          const subName = escapeHtml(getFullTitle(s, i));
-          const timeStr = formatReadableTaipei(s.start, s.end);
-          htmlArr.push(`<li style="margin-bottom: 6px;"><strong>${subName}</strong>（${timeStr}） — <a href="${shortUrl}" style="color: #2563eb; font-weight: bold; text-decoration: none;">➕ 加入 Google 日曆</a></li>`);
-          plainArr.push(`- ${getFullTitle(s, i)}（${timeStr}）：${shortUrl}`);
-        }
-        sessionsHtml = `<ul style="font-size: 14px; color: #334155; padding-left: 20px; margin: 10px 0;">${htmlArr.join('')}</ul>`;
-        sessionsPlain = plainArr.join('\n');
-      }
-
-      const htmlContent = `
-        <div style="font-family: sans-serif; border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; padding: 14px; border-radius: 6px; max-width: 540px;">
-          <div style="font-size: 16px; font-weight: bold; color: #1e293b; margin-bottom: 6px;">📅 ${escapeHtml(title)}</div>
-          <div style="font-size: 14px; color: #475569; margin-bottom: 6px;">📍 地點：${escapeHtml(location)}</div>
-          ${sessionsHtml}
-        </div>
-      `;
-
-      const plainTextContent = `【會議通知】${title}\n📍 地點：${location}\n${sessionsPlain}`;
-
-      try {
-        const clipboardItem = new ClipboardItem({
-          'text/html': new Blob([htmlContent], { type: 'text/html' }),
-          'text/plain': new Blob([plainTextContent], { type: 'text/plain' })
-        });
-        await navigator.clipboard.write([clipboardItem]);
-        showToast('✉️ 已複製 Email 通知卡片！請直接到信件內文貼上 (Ctrl+V)');
-      } catch (err) {
-        await navigator.clipboard.writeText(plainTextContent);
-        showToast('📋 已複製純文字通知文案！');
-      }
-    }
-
-    /* --------------------------------------------------------------------------
-       7. QR Code 即時更新
-       -------------------------------------------------------------------------- */
-    async function updateQRCode() {
-      const container = document.getElementById('qrContainer');
-      if (!container) return;
-      const bestUrl = await buildBestGCalShortUrl(state.sessions[0], 0);
-      const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&margin=4&data=${encodeURIComponent(bestUrl)}`;
-      container.innerHTML = `<img src="${qrApi}" alt="QR Code" />`;
-    }
-
-    function escapeHtml(str) {
-      return (str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-
-    let toastTimer = null;
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
-    }
-
-    // 腳本放在 </body> 前，DOM 已完全就緒，直接啟動初始化
-    initApp();
-  </script>
-</body>
-</html>
+      state.title = document.getElementById('eventTitle').value
