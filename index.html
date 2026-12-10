@@ -24,61 +24,62 @@
     })();
   </script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 20px; margin: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 14px 20px; margin: 0; }
     #fastJumpMsg { display: none; text-align: center; padding-top: 25vh; font-size: 1.1rem; color: #475569; }
     html.is-redirecting #mainApp { display: none; }
     html.is-redirecting #fastJumpMsg { display: block; }
-    .top-bar, .wrap { max-width: 1320px; margin: 0 auto; }
-    .top-bar { margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .top-bar, .wrap { max-width: 1440px; margin: 0 auto; }
+    .top-bar { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .top-actions { display: flex; gap: 8px; align-items: center; }
-    .wrap { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+    .wrap { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
     @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; } }
-    .card { background: #fff; padding: 22px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
-    h2 { font-size: 1.08rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
-    label { display: block; font-size: 0.85rem; font-weight: bold; margin: 11px 0 4px; color: #334155; }
-    input[type="text"], input[type="datetime-local"], input[type="date"], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.94rem; font-family: inherit; }
-    .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; margin-bottom: 10px; }
-    .row2 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 12px; }
+    .card { background: #fff; padding: 18px 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
+    h2 { font-size: 1.02rem; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: 0.83rem; font-weight: bold; margin: 9px 0 3px; color: #334155; }
+    input[type="text"], input[type="datetime-local"], input[type="date"], select, textarea { width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.92rem; font-family: inherit; }
+    .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 11px 13px; border-radius: 8px; margin-bottom: 8px; }
+    .row2 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 10px; }
     @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
-    .action-group { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-    .btn { padding: 11px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.92rem; width: 100%; }
+    .action-group { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .btn { padding: 10px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.9rem; width: 100%; }
     .btn-green { background: #059669; color: #fff; } .btn-green:hover { background: #047857; }
     .btn-blue { background: #2563eb; color: #fff; } .btn-blue:hover { background: #1d4ed8; }
     .btn-purple { background: #7c3aed; color: #fff; } .btn-purple:hover { background: #6d28d9; }
-    .guide-details { margin-top: 10px; font-size: 0.8rem; color: #64748b; }
+    .guide-details { margin-top: 9px; font-size: 0.79rem; color: #64748b; }
     .guide-details summary { cursor: pointer; color: #475569; font-weight: 600; }
-    .guide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin-top: 6px; line-height: 1.55; }
-    .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 6px; align-items: center; }
-    .chip-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+    .guide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 11px; margin-top: 5px; line-height: 1.5; }
+    .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 5px; align-items: center; }
+    .chip-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
     @media (max-width: 600px) { .quick-bar { flex-wrap: wrap; } }
-    .btn-sm, .custom-hr-select { background: #e2e8f0; color: #334155; padding: 4px 7px; font-size: 0.75rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .btn-sm, .custom-hr-select { background: #e2e8f0; color: #334155; padding: 3px 7px; font-size: 0.74rem; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
     .btn-sm:hover, .custom-hr-select:hover { background: #cbd5e1; }
     .custom-hr-select { width: auto; padding: 3px 5px; }
-    .chip-pill { display: inline-flex; align-items: center; background: #e2e8f0; color: #334155; border: 1px solid transparent; border-radius: 5px; font-size: 0.75rem; font-weight: bold; overflow: hidden; }
+    .chip-pill { display: inline-flex; align-items: center; background: #e2e8f0; color: #334155; border: 1px solid transparent; border-radius: 5px; font-size: 0.74rem; font-weight: bold; overflow: hidden; }
     .chip-pill.pinned { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-    .chip-pin { background: none; border: none; font-size: 0.72rem; padding: 4px 3px 4px 6px; cursor: pointer; opacity: 0.42; transition: opacity 0.15s; line-height: 1; }
+    .chip-pin { background: none; border: none; font-size: 0.7rem; padding: 3px 3px 3px 6px; cursor: pointer; opacity: 0.42; transition: opacity 0.15s; line-height: 1; }
     .chip-pin:hover, .chip-pill.pinned .chip-pin { opacity: 1; }
-    .chip-txt { background: none; border: none; color: inherit; font: inherit; padding: 4px 5px; cursor: pointer; }
+    .chip-txt { background: none; border: none; color: inherit; font: inherit; padding: 3px 5px; cursor: pointer; }
     .chip-txt:hover { background: rgba(0,0,0,0.06); }
-    .chip-del { background: none; border: none; color: #64748b; font-size: 0.78rem; padding: 4px 6px; cursor: pointer; line-height: 1; }
+    .chip-del { background: none; border: none; color: #64748b; font-size: 0.76rem; padding: 3px 6px; cursor: pointer; line-height: 1; }
     .chip-del:hover { background: #fee2e2; color: #dc2626; }
-    .top-btn { background: #fff; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.84rem; color: #334155; }
+    .top-btn { background: #fff; border: 1px solid #cbd5e1; padding: 5px 11px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.83rem; color: #334155; }
     .top-btn:hover { background: #f8fafc; }
-    .allday-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.84rem; font-weight: bold; color: #334155; margin: 0; cursor: pointer; }
-    .allday-label input { width: 15px; height: 15px; }
-    .url-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 12px; }
-    .url-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.82rem; font-weight: bold; color: #475569; }
-    .smart-box { margin-top: 16px; padding: 13px; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1px dashed #93c5fd; border-radius: 8px; }
-    .smart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 0.88rem; font-weight: bold; color: #1e40af; }
-    .smart-desc { font-size: 0.78rem; color: #475569; margin: 0 0 8px; line-height: 1.45; }
-    .smart-status { font-size: 0.78rem; color: #047857; font-weight: 600; margin-top: 6px; display: none; }
+    .allday-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; font-weight: bold; color: #334155; margin: 0; cursor: pointer; }
+    .allday-label input { width: 14px; height: 14px; }
+    .url-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; margin-top: 10px; }
+    .url-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 0.8rem; font-weight: bold; color: #475569; }
+    .smart-box { margin-bottom: 14px; padding: 10px 12px; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1px dashed #93c5fd; border-radius: 8px; }
+    .smart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.85rem; font-weight: bold; color: #1e40af; gap: 8px; }
+    .smart-hint { font-size: 0.75rem; font-weight: normal; color: #475569; }
+    .smart-row { display: flex; gap: 6px; align-items: stretch; }
+    .smart-status { font-size: 0.76rem; color: #047857; font-weight: 600; margin-top: 5px; display: none; }
   </style>
 </head>
 <body>
 <div id="fastJumpMsg">&#128197; 正在前往 Google 日曆...</div>
 <div id="mainApp">
   <div class="top-bar">
-    <h1 style="margin:0; font-size:1.4rem;">&#128197; 團隊行事曆產生器 <span style="font-size:0.78rem; background:#dbeafe; color:#1e40af; padding:3px 9px; border-radius:99px;">台北時間 UTC+8</span></h1>
+    <h1 style="margin:0; font-size:1.32rem;">&#128197; 團隊行事曆產生器 <span style="font-size:0.76rem; background:#dbeafe; color:#1e40af; padding:2px 8px; border-radius:99px;">台北時間 UTC+8</span></h1>
     <div class="top-actions">
       <button type="button" id="restoreBtn" class="top-btn" style="display:none; color:#2563eb; border-color:#bfdbfe; background:#eff6ff;" onclick="restoreLast()">&#8634; 帶入上次資料</button>
       <button type="button" class="top-btn" onclick="resetAll()">清空重填</button>
@@ -86,8 +87,19 @@
   </div>
   <div class="wrap">
     <div class="card">
+      <div class="smart-box">
+        <div class="smart-head">
+          <span>&#10024; 智慧貼上自動填表 <span class="smart-hint">（貼上 Line 對話或輸入一句話，按 <b>Enter</b> 立即辨識填入）</span></span>
+        </div>
+        <div class="smart-row">
+          <textarea id="smartInput" rows="1" placeholder="例如：下週三下午兩點半在國科會2樓開計畫審查會議，預計2小時（按 Enter 生成）" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smartParse(false);}" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.86rem; background:#fff; resize:vertical;"></textarea>
+          <button type="button" class="btn-sm" style="background:#2563eb; color:#fff; padding:0 11px; font-size:0.78rem;" onclick="smartParse(false)">辨識</button>
+        </div>
+        <div id="smartStatus" class="smart-status"></div>
+      </div>
+
       <h2>1. 活動資訊</h2>
-      <label>活動 / 會議名稱 *</label>
+      <label style="margin-top:4px;">活動 / 會議名稱 *</label>
       <input type="text" id="t" placeholder="例如：專題計畫審查會議" oninput="updateUI()">
       <div id="titleChips" class="chip-bar" style="display:none;"></div>
 
@@ -107,24 +119,24 @@
         <option value="30">活動開始前 30 分鐘</option>
         <option value="60">活動開始前 1 小時</option>
       </select>
-      <h2 style="margin-top:22px;">
+      <h2 style="margin-top:16px;">
         <span>2. 會議時段</span>
-        <div style="display:flex; align-items:center; gap:12px;">
+        <div style="display:flex; align-items:center; gap:10px;">
           <label class="allday-label"><input type="checkbox" id="allDay" onchange="renderSess();updateUI();"> 全天活動</label>
-          <button type="button" class="btn-sm" style="padding:5px 10px;" onclick="addSess()">＋ 新增場次</button>
+          <button type="button" class="btn-sm" style="padding:4px 9px;" onclick="addSess()">＋ 新增場次</button>
         </div>
       </h2>
       <div id="sessList"></div>
     </div>
     <div class="card">
       <h2>3. 即時預覽與產出</h2>
-      <div id="preview" style="background:#f8fafc; padding:12px; border-left:4px solid #2563eb; border-radius:6px;"></div>
+      <div id="preview" style="background:#f8fafc; padding:11px 12px; border-left:4px solid #2563eb; border-radius:6px;"></div>
       <div class="url-box">
         <div class="url-box-head">
           <span>&#128203; Google 日曆完整直連網址</span>
           <button type="button" class="btn-sm" style="background:#fff; border:1px solid #cbd5e1;" onclick="copyText('fullUrl')">複製完整網址</button>
         </div>
-        <textarea id="fullUrl" rows="4" readonly onclick="this.select()" style="font-size:0.78rem; font-family:monospace; background:#fff; line-height:1.45;"></textarea>
+        <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.78rem; font-family:monospace; background:#fff; line-height:1.4;"></textarea>
       </div>
       <div class="action-group">
         <button type="button" class="btn btn-green" onclick="makeICS()">&#128229; 下載 .ics 檔（寄信附件用，支援各大行事曆）</button>
@@ -139,16 +151,6 @@
           <div style="margin-top:4px;">&#128995; <strong>Email 通知卡片</strong>：複製後直接到 <b>信件內文貼上 (Ctrl+V)</b>，會產生帶有「加入 Google 日曆」按鈕的漂亮摘要卡片。</div>
         </div>
       </details>
-
-      <div class="smart-box">
-        <div class="smart-head">
-          <span>&#10024; 智慧貼上自動填表</span>
-          <button type="button" class="btn-sm" style="background:#2563eb; color:#fff; padding:4px 10px;" onclick="smartParse(false)">自動辨識並填入</button>
-        </div>
-        <p class="smart-desc">直接貼上 Line 群組或信件中的開會對話，自動抓取「日期、時間、時長、地點與主旨」填入左側欄位。</p>
-        <textarea id="smartInput" rows="2" placeholder="例如：下週三下午兩點半在國科會2樓開計畫審查會議，預計2小時" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.84rem; background:#fff;"></textarea>
-        <div id="smartStatus" class="smart-status"></div>
-      </div>
     </div>
   </div>
 </div>
@@ -264,7 +266,7 @@ function renderChips() {
       lc.style.display = 'flex';
       lc.innerHTML = mem.locs.map(function(item, idx) {
         return buildPillHtml('loc', item, idx, '＋ ' + item.v, 'data-val="' + escHtml(item.v) + '" onclick="appendLoc(this.dataset.val)"');
-      }).join('') + '<span style="font-size:0.75rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
+      }).join('') + '<span style="font-size:0.74rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
     } else { lc.style.display = 'none'; }
   }
 
@@ -276,7 +278,7 @@ function renderChips() {
         var oneLine = item.v.replace(/\s+/g, ' ');
         var shortTxt = oneLine.length > 14 ? (oneLine.slice(0, 14) + '…') : oneLine;
         return buildPillHtml('desc', item, idx, '＋ ' + shortTxt, 'data-val="' + escHtml(item.v) + '" onclick="appendDesc(this.dataset.val)"');
-      }).join('') + '<span style="font-size:0.75rem; color:#94a3b8;">（點擊可分段累加）</span>';
+      }).join('') + '<span style="font-size:0.74rem; color:#94a3b8;">（點擊可分段累加）</span>';
     } else { dc.style.display = 'none'; }
   }
 }
@@ -326,7 +328,7 @@ function smartParse(isAuto) {
   var raw = document.getElementById('smartInput').value.trim();
   var stEl = document.getElementById('smartStatus');
   if (!raw) {
-    if (!isAuto && stEl) { stEl.style.display = 'block'; stEl.style.color = '#dc2626'; stEl.textContent = '請先貼上一段包含時間或會議內容的文字！'; }
+    if (!isAuto && stEl) { stEl.style.display = 'block'; stEl.style.color = '#dc2626'; stEl.textContent = '請先輸入或貼上包含時間或會議內容的文字！'; }
     return;
   }
   var work = raw.replace(/：/g, ':').replace(/～|—|–/g, '-');
@@ -447,7 +449,7 @@ function smartParse(isAuto) {
     if (dateFound || timeFound) parts.push(fmtTime(sessions[0].s, sessions[0].e));
     if (loc) parts.push(loc);
     if (title) parts.push(title);
-    stEl.textContent = parts.length ? ('✅ 已自動填入：' + parts.join(' ｜ ')) : '⚠️ 未偵測到明確日期時間，已將文字整理至名稱';
+    stEl.textContent = parts.length ? ('✅ 已填入：' + parts.join(' ｜ ')) : '⚠️ 未偵測到明確日期時間，已將文字整理至名稱';
   }
 }
 function isAllDay() { return document.getElementById('allDay').checked; }
@@ -521,8 +523,8 @@ function renderSess() {
       return buildPillHtml('time', item, idx, item.v, 'data-val="' + escHtml(item.v) + '" onclick="setStartTimeChip(' + i + ',this.dataset.val)"');
     }).join('') + '</div>') : '';
     var qb = ad ? '' : '<div class="quick-bar"><button type="button" class="btn-sm" onclick="addMin('+i+',30)">+30分</button><button type="button" class="btn-sm" onclick="addMin('+i+',60)">+1小時</button><button type="button" class="btn-sm" onclick="addMin('+i+',90)">+1.5小時</button><button type="button" class="btn-sm" onclick="addMin('+i+',120)">+2小時</button><select class="custom-hr-select" onchange="addMin('+i+',this.value);this.value=\'\';">'+opts+'</select></div>';
-    html += '<div class="sess-box"><div style="display:flex;justify-content:space-between;font-weight:bold;color:#2563eb;margin-bottom:8px;"><span>場次 #'+(i+1)+'</span>'+(sessions.length>1?'<button type="button" class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>':'')+'</div>'+
-      (sessions.length>1?'<input type="text" placeholder="子場次標題（選填）" value="'+escHtml(x.sub)+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:8px;">':'')+
+    html += '<div class="sess-box"><div style="display:flex;justify-content:space-between;font-weight:bold;color:#2563eb;margin-bottom:6px;font-size:0.9rem;"><span>場次 #'+(i+1)+'</span>'+(sessions.length>1?'<button type="button" class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>':'')+'</div>'+
+      (sessions.length>1?'<input type="text" placeholder="子場次標題（選填）" value="'+escHtml(x.sub)+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:6px;">':'')+
       '<div class="row2"><div><label style="margin-top:0;">開始'+(ad?'日期':' (台北)')+'</label><input id="start_'+i+'" type="'+tp+'" value="'+sv+'" oninput="syncStart('+i+',this.value,false)" onblur="syncStart('+i+',this.value,true)">'+tb+'</div>'+
       '<div><label style="margin-top:0;">結束'+(ad?'日期':' (台北)')+'</label><input id="end_'+i+'" type="'+tp+'" value="'+ev+'" min="'+sv+'" oninput="syncEnd('+i+',this.value,false)" onblur="syncEnd('+i+',this.value,true)">'+qb+'</div></div></div>';
   }
@@ -549,11 +551,11 @@ async function shortLink(i) {
 }
 function updateUI() {
   var title = document.getElementById('t').value.trim() || '（未命名活動）', loc = document.getElementById('l').value.trim() || '未指定';
-  var pHtml = '<strong style="font-size:1.05rem;">' + escHtml(title) + '</strong><br><small style="color:#475569;">&#128205; ' + escHtml(loc) + '</small><hr style="margin:8px 0;border:0;border-top:1px solid #cbd5e1;">', urls = [];
+  var pHtml = '<strong style="font-size:1.02rem;">' + escHtml(title) + '</strong><br><small style="color:#475569;">&#128205; ' + escHtml(loc) + '</small><hr style="margin:7px 0;border:0;border-top:1px solid #cbd5e1;">', urls = [];
   for (var i = 0; i < sessions.length; i++) {
     var link = gcalLink(i);
     urls.push(sessions.length === 1 ? link : ('【' + getTitle(i) + '】\n' + link));
-    pHtml += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:0.86rem;"><span><b>' + escHtml(getTitle(i)) + '</b><br><small style="color:#64748b;">' + fmtTime(sessions[i].s, sessions[i].e) + '</small></span><a href="' + link + '" target="_blank" style="background:#dbeafe;color:#1d4ed8;padding:5px 9px;border-radius:5px;text-decoration:none;font-weight:bold;">＋ 加入GCal</a></div>';
+    pHtml += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:0.85rem;"><span><b>' + escHtml(getTitle(i)) + '</b><br><small style="color:#64748b;">' + fmtTime(sessions[i].s, sessions[i].e) + '</small></span><a href="' + link + '" target="_blank" style="background:#dbeafe;color:#1d4ed8;padding:4px 9px;border-radius:5px;text-decoration:none;font-weight:bold;">＋ 加入GCal</a></div>';
   }
   document.getElementById('preview').innerHTML = pHtml;
   document.getElementById('fullUrl').value = urls.join('\n\n');
