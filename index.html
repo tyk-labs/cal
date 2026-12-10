@@ -10,14 +10,13 @@
        ========================================================================== -->
   <script>
     (async function handleInstantRedirect() {
-      const params = new URLSearchParams(window.location.search);
-      const gParam = params.get('g');
-      if (!gParam) return;
-
-      // 隱藏頁面內容，避免跳轉前閃爍表單畫面
-      document.documentElement.style.display = 'none';
-
       try {
+        const params = new URLSearchParams(window.location.search);
+        const gParam = params.get('g');
+        if (!gParam) return;
+
+        document.documentElement.style.display = 'none';
+
         let base64 = gParam.replace(/-/g, '+').replace(/_/g, '/');
         while (base64.length % 4) base64 += '=';
         const binary = atob(base64);
@@ -26,9 +25,8 @@
 
         const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
         const jsonText = await new Response(stream).text();
-        const data = JSON.parse(jsonText); // [title, dates, location, details]
+        const data = JSON.parse(jsonText);
 
-        // 組合 Google 日曆最短原生網域與精簡參數
         const gcalParams = new URLSearchParams({
           action: 'TEMPLATE',
           text: data[0] || '未命名會議',
@@ -39,7 +37,6 @@
 
         window.location.replace(`https://www.google.com/calendar/event?${gcalParams.toString()}`);
       } catch (err) {
-        // 若連結損毀則恢復顯示主頁面並提示
         document.documentElement.style.display = '';
         console.error('短網址跳轉解碼失敗:', err);
       }
@@ -83,4 +80,229 @@
       gap: 10px;
     }
 
-    header h1 { font-size: 1.5rem; display: flex;
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 8px; }
+    .tz-badge {
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    /* 左右雙欄核心版面 */
+    .workspace {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    .panel-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 表單元素 */
+    .form-group { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="datetime-local"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    textarea { resize: vertical; min-height: 70px; }
+
+    /* 多場次卡片樣式 */
+    .session-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .session-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 0.9rem;
+    }
+
+    .time-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 540px) {
+      .time-grid { grid-template-columns: 1fr; }
+    }
+
+    /* 一鍵加時快捷按鈕列 */
+    .quick-duration {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      background: #e2e8f0;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .chip-btn:hover { background: #cbd5e1; }
+
+    /* 通用按鈕樣式 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-success { background: var(--success); color: #fff; width: 100%; }
+    .btn-success:hover { background: var(--success-hover); }
+
+    .btn-outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
+
+    .btn-danger-text {
+      background: transparent;
+      color: #ef4444;
+      font-size: 0.8rem;
+      padding: 2px 6px;
+    }
+    .btn-danger-text:hover { background: #fee2e2; border-radius: 4px; }
+
+    /* 右欄預覽與行動區 */
+    .preview-box {
+      background: #f8fafc;
+      border-left: 4px solid var(--primary);
+      padding: 14px;
+      border-radius: 6px;
+      margin-bottom: 18px;
+    }
+    .preview-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+    .preview-meta { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 4px; }
+
+    .preview-session-item {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .gcal-link-btn {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .gcal-link-btn:hover { background: #dbeafe; }
+
+    .action-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+
+    /* QR Code 與分享區 */
+    .qr-section {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    #qrContainer {
+      width: 110px;
+      height: 110px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    #qrContainer img { width: 100%; height: 100%; object-fit: contain; }
+
+    /* 提示吐司訊息 */
+    .toast {
+      position: fixed;
+      bottom: 24
