@@ -1,4 +1,507 @@
-<div class="form-group">
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>團隊行事曆產生器 | iCal & Google Calendar</title>
+  <style>
+    /* ==========================================================================
+       【區塊一：樣式設計】CSS 變數與左右雙欄響應式版面
+       ========================================================================== */
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #059669;
+      --success-hover: #047857;
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    header {
+      max-width: 1200px;
+      margin: 0 auto 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 8px; }
+    .tz-badge {
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    /* 左右雙欄核心版面 (桌面版 1.15fr : 0.85fr，手機版自動變單欄) */
+    .workspace {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    .panel-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 表單元素 */
+    .form-group { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="datetime-local"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    textarea { resize: vertical; min-height: 70px; }
+
+    /* 多場次卡片樣式 */
+    .session-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .session-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 0.9rem;
+    }
+
+    .time-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 540px) {
+      .time-grid { grid-template-columns: 1fr; }
+    }
+
+    /* 一鍵加時快捷按鈕列 */
+    .quick-duration {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip-btn {
+      background: #e2e8f0;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .chip-btn:hover { background: #cbd5e1; }
+
+    /* 通用按鈕樣式 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-success { background: var(--success); color: #fff; width: 100%; }
+    .btn-success:hover { background: var(--success-hover); }
+
+    .btn-outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
+
+    .btn-danger-text {
+      background: transparent;
+      color: #ef4444;
+      font-size: 0.8rem;
+      padding: 2px 6px;
+    }
+    .btn-danger-text:hover { background: #fee2e2; border-radius: 4px; }
+
+    /* 右欄預覽與行動區 */
+    .preview-box {
+      background: #f8fafc;
+      border-left: 4px solid var(--primary);
+      padding: 14px;
+      border-radius: 6px;
+      margin-bottom: 18px;
+    }
+    .preview-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+    .preview-meta { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 4px; }
+
+    .preview-session-item {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .gcal-link-btn {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .gcal-link-btn:hover { background: #dbeafe; }
+
+    .action-stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+
+    /* QR Code 與分享區 */
+    .qr-section {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    #qrContainer {
+      width: 110px;
+      height: 110px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    #qrContainer img { width: 100%; height: 100%; object-fit: contain; }
+
+    /* 提示吐司訊息 */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.25s;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>📅 團隊行事曆產生器</h1>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <span class="tz-badge">🇹🇼 強制鎖定台北時間 (Asia/Taipei, UTC+8)</span>
+      <button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 0.82rem;" onclick="resetForm()">清空重填</button>
+    </div>
+  </header>
+
+  <!-- ==========================================================================
+       【區塊二：畫面骨架】左欄填寫表單 + 右欄即時預覽與多軌產出
+       ========================================================================== -->
+  <main class="workspace">
+    <!-- 左欄：輸入區 -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>1. 填寫活動資訊</span>
+        <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: normal;">💾 草稿自動暫存中</span>
+      </div>
+
+      <div class="form-group">
         <label for="eventTitle">活動 / 會議名稱 *</label>
         <input type="text" id="eventTitle" placeholder="例如：專題計畫審查會議" oninput="handleInput()" />
       </div>
+
+      <div class="form-group">
+        <label for="eventLocation">地點或線上會議連結</label>
+        <input type="text" id="eventLocation" placeholder="例如：3F 會議室 或 https://meet.google.com/xxx" oninput="handleInput()" />
+      </div>
+
+      <div class="form-group">
+        <label for="eventDesc">會議說明 / 議程備註</label>
+        <textarea id="eventDesc" placeholder="輸入議程重點、會前準備資料連結..." oninput="handleInput()"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="eventAlarm">預設提醒時間（適用 .ics 下載匯入）</label>
+        <select id="eventAlarm" onchange="handleInput()">
+          <option value="0">不設定提醒</option>
+          <option value="10" selected>活動開始前 10 分鐘</option>
+          <option value="15">活動開始前 15 分鐘</option>
+          <option value="30">活動開始前 30 分鐘</option>
+          <option value="60">活動開始前 1 小時</option>
+        </select>
+      </div>
+
+      <div class="panel-title" style="margin-top: 22px;">
+        <span>2. 會議時段（支援多場次）</span>
+        <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 0.85rem;" onclick="addSession()">＋ 新增場次</button>
+      </div>
+
+      <div id="sessionsContainer"></div>
+    </section>
+
+    <!-- 右欄：即時預覽與產出區 -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>3. 即時預覽與一鍵加入</span>
+      </div>
+
+      <div class="preview-box">
+        <div class="preview-title" id="prevTitle">（未命名活動）</div>
+        <div class="preview-meta" id="prevLocation">📍 地點：未指定</div>
+        <div class="preview-meta" id="prevAlarm">🔔 提醒：活動前 10 分鐘</div>
+        <div id="prevSessionsList"></div>
+      </div>
+
+      <div class="action-stack">
+        <!-- 產出 1：整合版 .ics 檔案 -->
+        <button type="button" class="btn btn-success" onclick="downloadICS()">
+          📥 下載整合版 .ics 檔案（支援 Apple / Outlook / Google）
+        </button>
+
+        <!-- 產出 2A：純離線壓縮短網址 -->
+        <button type="button" class="btn btn-primary" onclick="copyCompressedUrl()">
+          🔗 複製壓縮短網址（適合 Line / Slack，永久有效）
+        </button>
+
+        <!-- 產出 2B：Email 專用隱藏超連結卡片 -->
+        <button type="button" class="btn btn-outline" onclick="copyEmailRichText()">
+          ✉️ 複製 Email 通知卡片（貼上自動隱藏長網址）
+        </button>
+      </div>
+
+      <!-- 手機掃碼即時加入區 -->
+      <div class="qr-section">
+        <div id="qrContainer" title="手機掃描開啟此預填頁面"></div>
+        <div style="font-size: 0.84rem; color: var(--text-muted);">
+          <strong style="color: var(--text); display: block; margin-bottom: 4px;">📱 手機掃碼帶走</strong>
+          投影在會議室螢幕上，同仁用手機相機掃描即可直接開啟此活動並加入行事曆。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast">提示訊息</div>
+
+  <!-- ==========================================================================
+       【區塊三：核心邏輯】狀態管理、台北時間計算、ICS組裝、原生網址壓縮
+       ========================================================================== -->
+  <script>
+    const STORAGE_KEY = 'team_ical_gcal_draft_v1';
+
+    // 應用程式核心狀態
+    let state = {
+      title: '',
+      location: '',
+      desc: '',
+      alarm: '10',
+      sessions: [] // 每筆格式: { start: 'YYYY-MM-DDTHH:mm', end: 'YYYY-MM-DDTHH:mm', subTitle: '' }
+    };
+
+    /* --------------------------------------------------------------------------
+       1. 初始化與資料載入優先順序：網址參數 (?d=...) > localStorage 草稿 > 預設值
+       -------------------------------------------------------------------------- */
+    window.addEventListener('DOMContentLoaded', async () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const compressedData = urlParams.get('d');
+
+      if (compressedData) {
+        try {
+          const decoded = await decompressFromUrl(compressedData);
+          if (decoded && decoded.sessions && decoded.sessions.length > 0) {
+            state = decoded;
+            showToast('✅ 已從分享連結載入活動資訊！');
+          }
+        } catch (err) {
+          console.error('網址解壓縮失敗:', err);
+          showToast('⚠️ 分享連結格式異常，已載入預設表單');
+        }
+      } else {
+        const savedDraft = localStorage.getItem(STORAGE_KEY);
+        if (savedDraft) {
+          try {
+            state = JSON.parse(savedDraft);
+          } catch (e) {}
+        }
+      }
+
+      if (!state.sessions || state.sessions.length === 0) {
+        state.sessions = [createDefaultSession()];
+      }
+
+      syncStateToInputs();
+      renderSessions();
+      updatePreviewAndQR();
+    });
+
+    // 取得「台北時間」的下一個整點作為預設開始時間
+    function createDefaultSession(baseStartStr = null) {
+      if (baseStartStr) {
+        // 若是新增第二場次，預設接在上一場次的隔天同一時間
+        const [dPart, tPart] = baseStartStr.split('T');
+        const dateObj = new Date(`${dPart}T${tPart}:00+08:00`);
+        dateObj.setDate(dateObj.getDate() + 1);
+        const nextStart = formatTaipeiInput(dateObj);
+        dateObj.setHours(dateObj.getHours() + 1);
+        const nextEnd = formatTaipeiInput(dateObj);
+        return { start: nextStart, end: nextEnd, subTitle: '' };
+      }
+
+      // 取得目前台北時間並進位到下一個整點
+      const now = new Date();
+      const taipeiNowStr = now.toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(' ', 'T');
+      const base = new Date(`${taipeiNowStr}+08:00`); base.setHours(base.getHours() + 1, 0, 0, 0); const startStr = formatTaipeiInput(base); base.setHours(base.getHours() + 1); const endStr = formatTaipeiInput(base); return { start: startStr, end: endStr, subTitle: '' }; }  // 將 Date 物件轉為台北時區的 YYYY-MM-DDTHH:mm 字串（供 datetime-local 使用） function formatTaipeiInput(dateObj) { const sv = dateObj.toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }); // "2026-12-10 14:00:00" return sv.slice(0, 16).replace(' ', 'T'); }  /* -------------------------------------------------------------------------- 2. 表單互動與一鍵加時計算 -------------------------------------------------------------------------- */ function syncStateToInputs() { document.getElementById('eventTitle').value = state.title \vert{}\vert{} ''; document.getElementById('eventLocation').value = state.location \vert{}\vert{} ''; document.getElementById('eventDesc').value = state.desc \vert{}\vert{} ''; document.getElementById('eventAlarm').value = state.alarm \vert{}\vert{} '10'; }  function handleInput() { state.title = document.getElementById('eventTitle').value; state.location = document.getElementById('eventLocation').value; state.desc = document.getElementById('eventDesc').value; state.alarm = document.getElementById('eventAlarm').value; saveDraft(); updatePreviewAndQR(); }  function addSession() { const lastSession = state.sessions[state.sessions.length - 1]; state.sessions.push(createDefaultSession(lastSession ? lastSession.start : null)); saveDraft(); renderSessions(); updatePreviewAndQR(); }  function removeSession(index) { if (state.sessions.length <= 1) return; state.sessions.splice(index, 1); saveDraft(); renderSessions(); updatePreviewAndQR(); }  function updateSessionField(index, field, value) { state.sessions[index][field] = value; // 若修改開始時間導致結束時間早於開始時間，自動將結束時間往後推 1 小時 if (field === 'start' && state.sessions[index].end < value) { addDuration(index, 60); return; } saveDraft(); updatePreviewAndQR(); }  // 核心貼心功能：根據「開始時間」一鍵加上指定分鐘數 function addDuration(index, minutesToAdd) { const startVal = state.sessions[index].start; if (!startVal) return; // 明確以 +08:00 解析，確保不受使用者電腦系統時區影響 const startDate = new Date(`${startVal}:00+08:00`);
+      const endDate = new Date(startDate.getTime() + minutesToAdd * 60000);
+      state.sessions[index].end = formatTaipeiInput(endDate);
+      saveDraft();
+      renderSessions();
+      updatePreviewAndQR();
+    }
+
+    function saveDraft() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function resetForm() {
+      if (!confirm('確定要清空目前填寫的所有欄位嗎？')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      // 清除網址列上的參數
+      window.history.replaceState({}, document.title, window.location.pathname);
+      state = {
+        title: '',
+        location: '',
+        desc: '',
+        alarm: '10',
+        sessions: [createDefaultSession()]
+      };
+      syncStateToInputs();
+      renderSessions();
+      updatePreviewAndQR();
+      showToast('🗑️ 已清空表單');
+    }
+
+    function renderSessions() {
+      const container = document.getElementById('sessionsContainer');
+      container.innerHTML = '';
+
+      state.sessions.forEach((sess, idx) => {
+        const card = document.createElement('div');
+        card.className = 'session-card';
+        card.innerHTML = `
+          <div class="session-header">
+            <span>場次 #${idx + 1}</span>${state.sessions.length > 1 ? `<button type="button" class="btn btn-danger-text" onclick="removeSession(${idx})">✕ 刪除此場次</button>` : ''}
+          </div>
+          ${state.sessions.length > 1 ? `
+            <div class="form-group">
+              <label>子場次標題（選填，將接在主標題後方）</label>
+              <input type="text" placeholder="例如：第一階段需求訪談" value="${escapeHtml(sess.subTitle || '')}" oninput="updateSessionField(${idx}, 'subTitle', this.value)" />
+            </div>
+          ` : ''}
+          <div class="time-grid">
+            <div>
+              <label>開始時間 (台北時間)</label>
+              <input type="datetime-local" value="${sess.start}" onchange="updateSessionField(${idx}, 'start', this.value)" />
+            </div>
+            <div>
+              <label>結束時間 (台北時間)</label>
+              <input type="datetime-local" value="${sess.end}" onchange="updateSessionField(${idx}, 'end', this.value)" />
+              <div class="quick-duration">
+                <button type
