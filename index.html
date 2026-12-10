@@ -68,6 +68,10 @@
     .allday-label input { width: 15px; height: 15px; }
     .url-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 12px; }
     .url-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.82rem; font-weight: bold; color: #475569; }
+    .smart-box { margin-top: 16px; padding: 13px; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1px dashed #93c5fd; border-radius: 8px; }
+    .smart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 0.88rem; font-weight: bold; color: #1e40af; }
+    .smart-desc { font-size: 0.78rem; color: #475569; margin: 0 0 8px; line-height: 1.45; }
+    .smart-status { font-size: 0.78rem; color: #047857; font-weight: 600; margin-top: 6px; display: none; }
   </style>
 </head>
 <body>
@@ -135,6 +139,16 @@
           <div style="margin-top:4px;">&#128995; <strong>Email 通知卡片</strong>：複製後直接到 <b>信件內文貼上 (Ctrl+V)</b>，會產生帶有「加入 Google 日曆」按鈕的漂亮摘要卡片。</div>
         </div>
       </details>
+
+      <div class="smart-box">
+        <div class="smart-head">
+          <span>&#10024; 智慧貼上自動填表</span>
+          <button type="button" class="btn-sm" style="background:#2563eb; color:#fff; padding:4px 10px;" onclick="smartParse(false)">自動辨識並填入</button>
+        </div>
+        <p class="smart-desc">直接貼上 Line 群組或信件中的開會對話，自動抓取「日期、時間、時長、地點與主旨」填入左側欄位。</p>
+        <textarea id="smartInput" rows="2" placeholder="例如：下週三下午兩點半在國科會2樓開計畫審查會議，預計2小時" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.84rem; background:#fff;"></textarea>
+        <div id="smartStatus" class="smart-status"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -297,6 +311,145 @@ function restoreLast() {
   sessions = [{ s: msToTaipei(st), e: msToTaipei(st + (mem.last.durMs || 3600000)), sub: '' }];
   renderSess(); updateUI();
 }
+function zhNum(s) {
+  if (!s) return NaN;
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  var m = { '零':0,'〇':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9 };
+  if (s === '十') return 10;
+  if (s.indexOf('十') !== -1) {
+    var p = s.split('十');
+    return (p[0] ? (m[p[0]] || 1) : 1) * 10 + (p[1] ? (m[p[1]] || 0) : 0);
+  }
+  return m[s] !== undefined ? m[s] : NaN;
+}
+function smartParse(isAuto) {
+  var raw = document.getElementById('smartInput').value.trim();
+  var stEl = document.getElementById('smartStatus');
+  if (!raw) {
+    if (!isAuto && stEl) { stEl.style.display = 'block'; stEl.style.color = '#dc2626'; stEl.textContent = '請先貼上一段包含時間或會議內容的文字！'; }
+    return;
+  }
+  var work = raw.replace(/：/g, ':').replace(/～|—|–/g, '-');
+  var nowTaipei = new Date(Date.now() + TZ);
+  var y = nowTaipei.getUTCFullYear(), mo = nowTaipei.getUTCMonth() + 1, d = nowTaipei.getUTCDate();
+  var dateFound = false;
+
+  var mFullDate = work.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?/);
+  var mShortDate = !mFullDate && work.match(/(\d{1,2})[\/月](\d{1,2})日?/);
+  var mRelDay = work.match(/(今天|今日|明天|明日|後天|大後天)/);
+  var mWeek = work.match(/(這週|本週|本周|這星期|本星期|下下週|下下周|下下星期|下週|下周|下星期|週|星期)([一二三四五六日天])/);
+
+  if (mFullDate) {
+    y = +mFullDate[1]; mo = +mFullDate[2]; d = +mFullDate[3]; dateFound = true;
+    work = work.replace(mFullDate[0], ' ');
+  } else if (mShortDate) {
+    mo = +mShortDate[1]; d = +mShortDate[2]; dateFound = true;
+    var cand = new Date(Date.UTC(y, mo - 1, d));
+    if (cand.getTime() < Date.UTC(y, nowTaipei.getUTCMonth(), nowTaipei.getUTCDate()) - 86400000) y += 1;
+    work = work.replace(mShortDate[0], ' ');
+  } else if (mRelDay) {
+    var addMap = { '今天':0,'今日':0,'明天':1,'明日':1,'後天':2,'大後天':3 };
+    var dt = new Date(Date.UTC(y, mo - 1, d + addMap[mRelDay[1]]));
+    y = dt.getUTCFullYear(); mo = dt.getUTCMonth() + 1; d = dt.getUTCDate(); dateFound = true;
+    work = work.replace(mRelDay[0], ' ');
+  } else if (mWeek) {
+    var wMap = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'日':7,'天':7 };
+    var targetW = wMap[mWeek[2]];
+    var curW = nowTaipei.getUTCDay() || 7;
+    var wkOffset = 0;
+    if (mWeek[1].indexOf('下下') === 0) wkOffset = 2;
+    else if (mWeek[1].indexOf('下') === 0) wkOffset = 1;
+    else if (mWeek[1] === '週' || mWeek[1] === '星期') { if (targetW < curW) wkOffset = 1; }
+    var diff = (targetW - curW) + wkOffset * 7;
+    var dt = new Date(Date.UTC(y, mo - 1, d + diff));
+    y = dt.getUTCFullYear(); mo = dt.getUTCMonth() + 1; d = dt.getUTCDate(); dateFound = true;
+    work = work.replace(mWeek[0], ' ');
+  }
+
+  var sh = 9, sm = 0, durMin = 60, timeFound = false;
+  var mRange = work.match(/(上午|早上|中午|下午|晚上|晚間)?\s*(\d{1,2}):(\d{2})\s*-\s*(上午|早上|中午|下午|晚上|晚間)?\s*(\d{1,2}):(\d{2})/);
+  var mTime = !mRange && work.match(/(上午|早上|中午|下午|晚上|晚間)?\s*([0-9一二兩三四五六七八九十]{1,2})\s*(?:點|:|時)\s*(半|[0-9一二三四五六七八九十]{1,2}分?)?/);
+
+  function applyMeridiem(h, mer) {
+    if (!mer) return h;
+    if ((mer === '下午' || mer === '晚上' || mer === '晚間') && h < 12) return h + 12;
+    if (mer === '中午' && h < 11) return h + 12;
+    if ((mer === '上午' || mer === '早上') && h === 12) return 0;
+    return h;
+  }
+
+  if (mRange) {
+    sh = applyMeridiem(+mRange[2], mRange[1]); sm = +mRange[3];
+    var eh = applyMeridiem(+mRange[5], mRange[4] || mRange[1]), em = +mRange[6];
+    durMin = Math.max(30, (eh * 60 + em) - (sh * 60 + sm));
+    timeFound = true;
+    work = work.replace(mRange[0], ' ');
+  } else if (mTime) {
+    var hNum = zhNum(mTime[2]);
+    if (!isNaN(hNum) && hNum <= 24) {
+      sh = applyMeridiem(hNum, mTime[1]);
+      if (mTime[3] === '半') sm = 30;
+      else if (mTime[3]) sm = zhNum(mTime[3].replace('分', '')) || 0;
+      timeFound = true;
+      work = work.replace(mTime[0], ' ');
+    }
+  }
+
+  var mDur = work.match(/(?:預計|約|為期|共)?\s*(\d+(?:\.\d+)?|[一二兩三四五六七八半])\s*(個?小時|hr|hrs|分鐘|分)/i);
+  if (mDur) {
+    var val = mDur[1] === '半' ? 0.5 : (isNaN(+mDur[1]) ? zhNum(mDur[1]) : +mDur[1]);
+    if (!isNaN(val) && val > 0) {
+      durMin = mDur[2].indexOf('分') !== -1 ? Math.round(val) : Math.round(val * 60);
+    }
+    work = work.replace(mDur[0], ' ');
+  }
+
+  var loc = '';
+  var mUrl = work.match(/https?:\/\/[^\s，,。；;）)]+/i);
+  var mLocAt = work.match(/(?:地點[：:]?\s*|在|於)\s*([^\s，,。；;！!？?]+?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部|Meet|Zoom|Teams|Webex)[^\s，,。；;！!？?]*)/i);
+  var mLocGeneral = !mLocAt && work.match(/(?:地點[：:]\s*|在|於)([^\s，,。；;！!？?]{2,18})/);
+  if (mUrl) {
+    loc = mUrl[0];
+    work = work.replace(mUrl[0], ' ');
+  } else if (mLocAt) {
+    loc = mLocAt[1];
+    work = work.replace(mLocAt[0], ' ');
+  } else if (mLocGeneral) {
+    loc = mLocGeneral[1].replace(/^(開|舉辦|進行|召開)/, '');
+    work = work.replace(mLocGeneral[0], ' ');
+  }
+
+  var title = work
+    .replace(/^(我們|大家|請|麻煩|預計|定於|改到|改為|將於|擬於|於)+/g, '')
+    .replace(/(開會|召開|舉辦|進行|討論|的會議|會議通知|通知)+$/g, '')
+    .replace(/^(開|召開)/, '')
+    .replace(/[，,。；;！!？?\s]+/g, ' ')
+    .trim();
+
+  if (title) document.getElementById('t').value = title;
+  if (loc) document.getElementById('l').value = loc;
+
+  if (dateFound || timeFound) {
+    document.getElementById('allDay').checked = false;
+    var baseDate = String(y).padStart(4,'0') + '-' + String(mo).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    var startStr = baseDate + 'T' + String(sh).padStart(2,'0') + ':' + String(sm).padStart(2,'0');
+    var endStr = msToTaipei(taipeiToMs(startStr) + durMin * 60000);
+    sessions[0].s = startStr;
+    sessions[0].e = endStr;
+    renderSess();
+  }
+  updateUI();
+
+  if (stEl) {
+    stEl.style.display = 'block';
+    stEl.style.color = '#047857';
+    var parts = [];
+    if (dateFound || timeFound) parts.push(fmtTime(sessions[0].s, sessions[0].e));
+    if (loc) parts.push(loc);
+    if (title) parts.push(title);
+    stEl.textContent = parts.length ? ('✅ 已自動填入：' + parts.join(' ｜ ')) : '⚠️ 未偵測到明確日期時間，已將文字整理至名稱';
+  }
+}
 function isAllDay() { return document.getElementById('allDay').checked; }
 function msToTaipei(ms) {
   var d = new Date(ms + TZ);
@@ -354,6 +507,8 @@ function addMin(i, m) {
 }
 function resetAll() {
   sessions = [newSess()]; document.getElementById('t').value = ''; document.getElementById('l').value = ''; document.getElementById('d').value = '';
+  document.getElementById('smartInput').value = '';
+  var stEl = document.getElementById('smartStatus'); if (stEl) stEl.style.display = 'none';
   document.getElementById('allDay').checked = false; renderSess(); updateUI();
 }
 function renderSess() {
