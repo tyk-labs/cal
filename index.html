@@ -4,11 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>團隊行事曆產生器 | iCal & Google Calendar</title>
-
   <style>
-    /* ==========================================================================
-       【區塊一：樣式設計】CSS 變數與左右雙欄響應式版面
-       ========================================================================== */
     :root {
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
@@ -32,6 +28,19 @@
       padding: 20px;
     }
 
+    #errorBanner {
+      display: none;
+      max-width: 1200px;
+      margin: 0 auto 16px;
+      background: #fee2e2;
+      border: 1px solid #ef4444;
+      color: #991b1b;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
     header {
       max-width: 1200px;
       margin: 0 auto 20px;
@@ -52,7 +61,6 @@
       font-weight: 600;
     }
 
-    /* 左右雙欄核心版面 */
     .workspace {
       max-width: 1200px;
       margin: 0 auto;
@@ -84,7 +92,6 @@
       align-items: center;
     }
 
-    /* 表單元素 */
     .form-group { margin-bottom: 14px; }
     label {
       display: block;
@@ -115,14 +122,12 @@
 
     textarea { resize: vertical; min-height: 70px; }
 
-    /* 多場次卡片樣式 */
     .session-card {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
       padding: 16px;
       margin-bottom: 14px;
-      position: relative;
     }
 
     .session-header {
@@ -145,7 +150,6 @@
       .time-grid { grid-template-columns: 1fr; }
     }
 
-    /* 一鍵加時快捷按鈕列 */
     .quick-duration {
       display: flex;
       gap: 6px;
@@ -162,11 +166,9 @@
       font-weight: 600;
       color: #334155;
       cursor: pointer;
-      transition: background 0.15s;
     }
     .chip-btn:hover { background: #cbd5e1; }
 
-    /* 通用按鈕樣式 */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -201,9 +203,7 @@
       font-size: 0.8rem;
       padding: 2px 6px;
     }
-    .btn-danger-text:hover { background: #fee2e2; border-radius: 4px; }
 
-    /* 右欄預覽與行動區 */
     .preview-box {
       background: #f8fafc;
       border-left: 4px solid var(--primary);
@@ -238,11 +238,9 @@
       text-decoration: none;
       white-space: nowrap;
     }
-    .gcal-link-btn:hover { background: #dbeafe; }
 
     .action-stack { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
 
-    /* 完整網址展示框區塊 */
     .full-url-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -275,7 +273,6 @@
       word-break: break-all;
     }
 
-    /* QR Code 與分享區 */
     .qr-section {
       border-top: 1px solid var(--border);
       padding-top: 16px;
@@ -297,7 +294,6 @@
     }
     #qrContainer img { width: 100%; height: 100%; object-fit: contain; }
 
-    /* 提示吐司訊息 */
     .toast {
       position: fixed;
       bottom: 24px;
@@ -316,7 +312,6 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
 
-    /* 短網址跳轉遮罩層（永遠不會全白，附帶手動備用按鈕） */
     #redirectOverlay {
       display: none;
       position: fixed;
@@ -333,7 +328,8 @@
 </head>
 <body>
 
-  <!-- 安全跳轉遮罩層 -->
+  <div id="errorBanner"></div>
+
   <div id="redirectOverlay">
     <div style="font-size: 2.5rem; margin-bottom: 12px;">📅</div>
     <h2 id="redirectStatus" style="margin-bottom: 8px; color: #1e293b;">正在為您開啟 Google 日曆...</h2>
@@ -350,11 +346,7 @@
     </div>
   </header>
 
-  <!-- ==========================================================================
-       【區塊二：畫面骨架】左欄填寫表單 + 右欄即時預覽與多軌產出
-       ========================================================================== -->
   <main class="workspace">
-    <!-- 左欄：輸入區 -->
     <section class="panel">
       <div class="panel-title">
         <span>1. 填寫活動資訊</span>
@@ -395,7 +387,6 @@
       <div id="sessionsContainer"></div>
     </section>
 
-    <!-- 右欄：即時預覽與產出區 -->
     <section class="panel">
       <div class="panel-title">
         <span>3. 即時預覽與一鍵加入</span>
@@ -409,12 +400,10 @@
       </div>
 
       <div class="action-stack">
-        <!-- 產出 1：整合版 .ics 檔案 -->
         <button type="button" class="btn btn-success" onclick="downloadICS()">
           📥 下載整合版 .ics 檔案（支援 Apple / Outlook / Google）
         </button>
 
-        <!-- 產出 2：先提供 Google 日曆完整直連網址欄位 -->
         <div class="full-url-box">
           <div class="full-url-header">
             <span>📋 Google 日曆完整直連網址（無跳轉原生連結）</span>
@@ -423,18 +412,15 @@
           <textarea id="fullGCalUrlOutput" class="full-url-textarea" readonly onclick="this.select()"></textarea>
         </div>
 
-        <!-- 產出 3A：雙重縮短直達 Google 日曆短網址 -->
         <button type="button" class="btn btn-primary" onclick="copyShortGCalUrl()">
           🔗 複製 Google 日曆短網址（壓縮跳板，點開直進 GCal）
         </button>
 
-        <!-- 產出 3B：Email 專用隱藏超連結卡片 -->
         <button type="button" class="btn btn-outline" onclick="copyEmailRichText()">
           ✉️ 複製 Email 通知卡片（內含直連按鈕，自動隱藏網址）
         </button>
       </div>
 
-      <!-- 手機掃碼即時加入區 -->
       <div class="qr-section">
         <div id="qrContainer" title="手機掃描直接開啟 Google 日曆"></div>
         <div style="font-size: 0.84rem; color: var(--text-muted);">
@@ -447,11 +433,16 @@
 
   <div id="toast" class="toast">提示訊息</div>
 
-  <!-- ==========================================================================
-       【區塊三：核心邏輯】狀態管理、台北時間計算、ICS組裝、雙重縮短直連引擎
-       ========================================================================== -->
   <script>
-    const STORAGE_KEY = 'team_ical_gcal_draft_v2';
+    window.onerror = function(msg, url, line) {
+      var banner = document.getElementById('errorBanner');
+      if (banner) {
+        banner.style.display = 'block';
+        banner.textContent = '⚠️ 程式執行發生錯誤（第 ' + line + ' 行）：' + msg;
+      }
+    };
+
+    const STORAGE_KEY = 'team_ical_gcal_draft_v3';
     const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
 
     let state = {
@@ -462,14 +453,134 @@
       sessions: []
     };
 
-    /* --------------------------------------------------------------------------
-       0. 安全跳板處理（偵測 ?g= 參數並直接轉址進 Google 日曆）
-       -------------------------------------------------------------------------- */
     async function checkAndHandleRedirect() {
       const params = new URLSearchParams(window.location.search);
       const gParam = params.get('g');
-      if (!gParam) return false;
+      if (!gParam) return;
 
       const overlay = document.getElementById('redirectOverlay');
       const statusEl = document.getElementById('redirectStatus');
-      const
+      const manualBtn = document.getElementById('manualRedirectBtn');
+      overlay.style.display = 'flex';
+
+      try {
+        let base64 = gParam.replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4) base64 += '=';
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        const jsonText = await new Response(stream).text();
+        const data = JSON.parse(jsonText);
+
+        const gcalParams = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: data[0] || '未命名會議',
+          dates: data[1]
+        });
+        if (data[2]) gcalParams.set('location', data[2]);
+        if (data[3]) gcalParams.set('details', data[3]);
+
+        const targetUrl = 'https://www.google.com/calendar/event?' + gcalParams.toString();
+        manualBtn.href = targetUrl;
+        window.location.replace(targetUrl);
+      } catch (err) {
+        statusEl.textContent = '⚠️ 連結格式異常，無法自動跳轉';
+        manualBtn.style.display = 'none';
+      }
+    }
+
+    function toTaipeiInputStr(utcTimestampMs) {
+      const shifted = new Date(utcTimestampMs + TAIPEI_OFFSET_MS);
+      const yyyy = shifted.getUTCFullYear();
+      const mm = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(shifted.getUTCDate()).padStart(2, '0');
+      const hh = String(shifted.getUTCHours()).padStart(2, '0');
+      const min = String(shifted.getUTCMinutes()).padStart(2, '0');
+      return yyyy + '-' + mm + '-' + dd + 'T' + hh + ':' + min;
+    }
+
+    function parseTaipeiToUtcMs(taipeiStr) {
+      if (!taipeiStr || typeof taipeiStr !== 'string' || taipeiStr.indexOf('T') === -1) return Date.now();
+      const parts = taipeiStr.split('T');
+      const dParts = parts[0].split('-').map(Number);
+      const tParts = parts[1].split(':').map(Number);
+      return Date.UTC(dParts[0], dParts[1] - 1, dParts[2], tParts[0], tParts[1], 0) - TAIPEI_OFFSET_MS;
+    }
+
+    function createDefaultSession(baseStartStr) {
+      if (baseStartStr && typeof baseStartStr === 'string' && baseStartStr.indexOf('T') !== -1) {
+        const baseUtcMs = parseTaipeiToUtcMs(baseStartStr);
+        const nextStartMs = baseUtcMs + 24 * 60 * 60 * 1000;
+        const nextEndMs = nextStartMs + 60 * 60 * 1000;
+        return { start: toTaipeiInputStr(nextStartMs), end: toTaipeiInputStr(nextEndMs), subTitle: '' };
+      }
+      const nowMs = Date.now();
+      const nextHourMs = Math.ceil(nowMs / (60 * 60 * 1000)) * (60 * 60 * 1000);
+      return { start: toTaipeiInputStr(nextHourMs), end: toTaipeiInputStr(nextHourMs + 60 * 60 * 1000), subTitle: '' };
+    }
+
+    function syncStateToInputs() {
+      document.getElementById('eventTitle').value = state.title || '';
+      document.getElementById('eventLocation').value = state.location || '';
+      document.getElementById('eventDesc').value = state.desc || '';
+      document.getElementById('eventAlarm').value = state.alarm || '10';
+    }
+
+    function handleInput() {
+      state.title = document.getElementById('eventTitle').value;
+      state.location = document.getElementById('eventLocation').value;
+      state.desc = document.getElementById('eventDesc').value;
+      state.alarm = document.getElementById('eventAlarm').value;
+      saveDraft();
+      updatePreviewAndQR();
+    }
+
+    function addSession() {
+      const lastSession = state.sessions[state.sessions.length - 1];
+      state.sessions.push(createDefaultSession(lastSession ? lastSession.start : null));
+      saveDraft();
+      renderSessions();
+      updatePreviewAndQR();
+    }
+
+    function removeSession(index) {
+      if (state.sessions.length <= 1) return;
+      state.sessions.splice(index, 1);
+      saveDraft();
+      renderSessions();
+      updatePreviewAndQR();
+    }
+
+    function updateSessionField(index, field, value) {
+      state.sessions[index][field] = value;
+      if (field === 'start' && state.sessions[index].end < value) {
+        addDuration(index, 60);
+        return;
+      }
+      saveDraft();
+      updatePreviewAndQR();
+    }
+
+    function addDuration(index, minutesToAdd) {
+      const startVal = state.sessions[index].start;
+      if (!startVal) return;
+      const startUtcMs = parseTaipeiToUtcMs(startVal);
+      const endUtcMs = startUtcMs + minutesToAdd * 60 * 1000;
+      state.sessions[index].end = toTaipeiInputStr(endUtcMs);
+      saveDraft();
+      renderSessions();
+      updatePreviewAndQR();
+    }
+
+    function saveDraft() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function resetForm() {
+      if (!confirm('確定要清空目前填寫的所有欄位嗎？')) return;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      state = { title: '', location: '', desc: '', alarm: '10', sessions: [createDefaultSession()] };
+      syncStateToInputs();
+      renderSessions
