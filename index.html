@@ -166,7 +166,7 @@ function renderChips() {
     if (mem.titles.length) {
       tc.style.display = 'flex';
       tc.innerHTML = mem.titles.map(function(txt) {
-        return '<button type="button" class="loc-chip" onclick="setTitleChip(' + JSON.stringify(txt) + ')">' + escHtml(txt) + '</button>';
+        return '<button type="button" class="loc-chip" data-val="' + escHtml(txt) + '" onclick="setTitleChip(this.dataset.val)">' + escHtml(txt) + '</button>';
       }).join('');
     } else { tc.style.display = 'none'; }
   }
@@ -175,7 +175,7 @@ function renderChips() {
   if (lc) {
     var allLocs = FIXED_LOCS.concat(mem.locs).slice(0, 5);
     lc.innerHTML = allLocs.map(function(txt) {
-      return '<button type="button" class="loc-chip" onclick="appendLoc(' + JSON.stringify(txt) + ')">＋ ' + escHtml(txt) + '</button>';
+      return '<button type="button" class="loc-chip" data-val="' + escHtml(txt) + '" onclick="appendLoc(this.dataset.val)">＋ ' + escHtml(txt) + '</button>';
     }).join('') + '<span style="font-size:0.75rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
   }
 }
