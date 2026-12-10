@@ -116,6 +116,8 @@
 window.onerror = function(msg, src, line) { alert('程式第 ' + line + ' 行發生錯誤：' + msg); };
 
 var TZ = 8 * 3600000;
+var WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
 function msToTaipei(ms) {
   var d = new Date(ms + TZ);
   return d.getUTCFullYear() + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0') + 'T' + String(d.getUTCHours()).padStart(2,'0') + ':' + String(d.getUTCMinutes()).padStart(2,'0');
@@ -126,6 +128,20 @@ function taipeiToMs(str) {
 }
 function toUtcZ(str) {
   return new Date(taipeiToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+}
+// 純數學計算台北日期的星期幾，並組出如 "2027-03-29 (一) 10:30 ~ 16:30" 的字串
+function getWeekdayStr(dateStr) {
+  var p = dateStr.split('-');
+  var dayIdx = new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay();
+  return '(' + WEEKDAYS[dayIdx] + ')';
+}
+function formatTimeWithDay(sStr, eStr) {
+  var s = sStr.split('T'), e = eStr.split('T');
+  var sDay = getWeekdayStr(s[0]);
+  if (s[0] === e[0]) {
+    return s[0] + ' ' + sDay + ' ' + s[1] + ' ~ ' + e[1];
+  }
+  return s[0] + ' ' + sDay + ' ' + s[1] + ' ~ ' + e[0] + ' ' + getWeekdayStr(e[0]) + ' ' + e[1];
 }
 
 var sessions = [];
@@ -182,8 +198,9 @@ function updateUI() {
   var urls = [];
   for (var i = 0; i < sessions.length; i++) {
     var link = gcalLink(i);
+    var readableTime = formatTimeWithDay(sessions[i].s, sessions[i].e);
     urls.push(sessions.length === 1 ? link : ('【' + getTitle(i) + '】\n' + link));
-    pHtml += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:0.86rem;"><span><b>' + getTitle(i) + '</b><br><small style="color:#64748b;">' + sessions[i].s.replace('T',' ') + ' ~ ' + sessions[i].e.split('T')[1] + '</small></span><a href="' + link + '" target="_blank" style="background:#dbeafe;color:#1d4ed8;padding:5px 9px;border-radius:5px;text-decoration:none;font-weight:bold;white-space:nowrap;">➕ 加入GCal</a></div>';
+    pHtml += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:0.86rem;"><span><b>' + getTitle(i) + '</b><br><small style="color:#64748b;">' + readableTime + '</small></span><a href="' + link + '" target="_blank" style="background:#dbeafe;color:#1d4ed8;padding:5px 9px;border-radius:5px;text-decoration:none;font-weight:bold;white-space:nowrap;">➕ 加入GCal</a></div>';
   }
   document.getElementById('preview').innerHTML = pHtml;
   document.getElementById('fullUrl').value = urls.join('\n\n');
@@ -235,13 +252,13 @@ async function copyEmail() {
   var loc = document.getElementById('l').value.trim() || '詳見會議說明';
   var html = '', plain = '';
   if (sessions.length === 1) {
-    var u = gcalLink(0), tStr = sessions[0].s.replace('T',' ') + ' ~ ' + sessions[0].e.split('T')[1];
+    var u = gcalLink(0), tStr = formatTimeWithDay(sessions[0].s, sessions[0].e);
     html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>📅 ' + title + '</b><br><small style="color:#475569;">📍 地點：' + loc + '</small><br><span style="font-size:14px;">🕒 時間：' + tStr + '（台北時間）</span><br><br><a href="' + u + '" style="background:#2563eb;color:#fff;padding:7px 14px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">👉 點此直接加入 Google 日曆</a></div>';
     plain = '【' + title + '】\n📍 地點：' + loc + '\n🕒 時間：' + tStr + '（台北時間）\n👉 加入 Google 日曆：' + u;
   } else {
     var listHtml = '', listPlain = [];
     for (var i = 0; i < sessions.length; i++) {
-      var u = gcalLink(i), tStr = sessions[i].s.replace('T',' ') + ' ~ ' + sessions[i].e.split('T')[1];
+      var u = gcalLink(i), tStr = formatTimeWithDay(sessions[i].s, sessions[i].e);
       listHtml += '<li style="margin-bottom:5px;"><b>' + getTitle(i) + '</b>（' + tStr + '）— <a href="' + u + '" style="color:#2563eb;font-weight:bold;">➕ 加入 Google 日曆</a></li>';
       listPlain.push('- ' + getTitle(i) + '（' + tStr + '）：' + u);
     }
