@@ -386,6 +386,7 @@
        ========================================================================== -->
   <script>
     const STORAGE_KEY = 'team_ical_gcal_draft_v1';
+    const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000; // UTC+8 固定偏移毫秒數
 
     // 應用程式核心狀態
     let state = {
@@ -418,12 +419,16 @@
         const savedDraft = localStorage.getItem(STORAGE_KEY);
         if (savedDraft) {
           try {
-            state = JSON.parse(savedDraft);
+            const parsed = JSON.parse(savedDraft);
+            // 驗證草稿內是否有有效的日期格式，避免舊的壞掉草稿卡住
+            if (parsed && Array.isArray(parsed.sessions) && parsed.sessions.length > 0 && parsed.sessions[0].start) {
+              state = parsed;
+            }
           } catch (e) {}
         }
       }
 
-      if (!state.sessions || state.sessions.length === 0) {
+      if (!state.sessions || state.sessions.length === 0 || !state.sessions[0].start) {
         state.sessions = [createDefaultSession()];
       }
 
@@ -432,25 +437,103 @@
       updatePreviewAndQR();
     });
 
+    // 純數學計算「台北時間 (UTC+8)」字串 (YYYY-MM-DDTHH:mm)，100% 跨瀏覽器通用
+    function toTaipeiInputStr(utcTimestampMs) {
+      const shifted = new Date(utcTimestampMs + TAIPEI_OFFSET_MS);
+      const yyyy = shifted.getUTCFullYear();
+      const mm = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(shifted.getUTCDate()).padStart(2, '0');
+      const hh = String(shifted.getUTCHours()).padStart(2, '0');
+      const min = String(shifted.getUTCMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+    }
+
+    // 將台北時間字串 ("YYYY-MM-DDTHH:mm") 轉為真實 UTC 毫秒數
+    function parseTaipeiToUtcMs(taipeiStr) {
+      if (!taipeiStr || !taipeiStr.includes('T')) return Date.now();
+      const [datePart, timePart] = taipeiStr.split('T');
+      const [y, m, d] = datePart.split('-').map(Number);
+      const [hh, mm] = timePart.split(':').map(Number);
+      return Date.UTC(y, m - 1, d, hh, mm, 0) - TAIPEI_OFFSET_MS;
+    }
+
     // 取得「台北時間」的下一個整點作為預設開始時間
     function createDefaultSession(baseStartStr = null) {
-      if (baseStartStr) {
-        // 若是新增第二場次，預設接在上一場次的隔天同一時間
-        const [dPart, tPart] = baseStartStr.split('T');
-        const dateObj = new Date(`${dPart}T${tPart}:00+08:00`);
-        dateObj.setDate(dateObj.getDate() + 1);
-        const nextStart = formatTaipeiInput(dateObj);
-        dateObj.setHours(dateObj.getHours() + 1);
-        const nextEnd = formatTaipeiInput(dateObj);
-        return { start: nextStart, end: nextEnd, subTitle: '' };
+      if (baseStartStr && baseStartStr.includes('T')) {
+        // 若是新增第二場次，預設接在上一場次的隔天同一時間 (+24 小時)
+        const baseUtcMs = parseTaipeiToUtcMs(baseStartStr);
+        const nextStartMs = baseUtcMs + 24 * 60 * 60 * 1000;
+        const nextEndMs = nextStartMs + 60 * 60 * 1000;
+        return {
+          start: toTaipeiInputStr(nextStartMs),
+          end: toTaipeiInputStr(nextEndMs),
+          subTitle: ''
+        };
       }
 
-      // 取得目前台北時間並進位到下一個整點
-      const now = new Date();
-      const taipeiNowStr = now.toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(' ', 'T');
-      const base = new Date(`${taipeiNowStr}+08:00`); base.setHours(base.getHours() + 1, 0, 0, 0); const startStr = formatTaipeiInput(base); base.setHours(base.getHours() + 1); const endStr = formatTaipeiInput(base); return { start: startStr, end: endStr, subTitle: '' }; }  // 將 Date 物件轉為台北時區的 YYYY-MM-DDTHH:mm 字串（供 datetime-local 使用） function formatTaipeiInput(dateObj) { const sv = dateObj.toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }); // "2026-12-10 14:00:00" return sv.slice(0, 16).replace(' ', 'T'); }  /* -------------------------------------------------------------------------- 2. 表單互動與一鍵加時計算 -------------------------------------------------------------------------- */ function syncStateToInputs() { document.getElementById('eventTitle').value = state.title \vert{}\vert{} ''; document.getElementById('eventLocation').value = state.location \vert{}\vert{} ''; document.getElementById('eventDesc').value = state.desc \vert{}\vert{} ''; document.getElementById('eventAlarm').value = state.alarm \vert{}\vert{} '10'; }  function handleInput() { state.title = document.getElementById('eventTitle').value; state.location = document.getElementById('eventLocation').value; state.desc = document.getElementById('eventDesc').value; state.alarm = document.getElementById('eventAlarm').value; saveDraft(); updatePreviewAndQR(); }  function addSession() { const lastSession = state.sessions[state.sessions.length - 1]; state.sessions.push(createDefaultSession(lastSession ? lastSession.start : null)); saveDraft(); renderSessions(); updatePreviewAndQR(); }  function removeSession(index) { if (state.sessions.length <= 1) return; state.sessions.splice(index, 1); saveDraft(); renderSessions(); updatePreviewAndQR(); }  function updateSessionField(index, field, value) { state.sessions[index][field] = value; // 若修改開始時間導致結束時間早於開始時間，自動將結束時間往後推 1 小時 if (field === 'start' && state.sessions[index].end < value) { addDuration(index, 60); return; } saveDraft(); updatePreviewAndQR(); }  // 核心貼心功能：根據「開始時間」一鍵加上指定分鐘數 function addDuration(index, minutesToAdd) { const startVal = state.sessions[index].start; if (!startVal) return; // 明確以 +08:00 解析，確保不受使用者電腦系統時區影響 const startDate = new Date(`${startVal}:00+08:00`);
-      const endDate = new Date(startDate.getTime() + minutesToAdd * 60000);
-      state.sessions[index].end = formatTaipeiInput(endDate);
+      // 取得目前時間並進位到下一個整點
+      const nowMs = Date.now();
+      const nextHourMs = Math.ceil(nowMs / (60 * 60 * 1000)) * (60 * 60 * 1000);
+      return {
+        start: toTaipeiInputStr(nextHourMs),
+        end: toTaipeiInputStr(nextHourMs + 60 * 60 * 1000),
+        subTitle: ''
+      };
+    }
+
+    /* --------------------------------------------------------------------------
+       2. 表單互動與一鍵加時計算
+       -------------------------------------------------------------------------- */
+    function syncStateToInputs() {
+      document.getElementById('eventTitle').value = state.title || '';
+      document.getElementById('eventLocation').value = state.location || '';
+      document.getElementById('eventDesc').value = state.desc || '';
+      document.getElementById('eventAlarm').value = state.alarm || '10';
+    }
+
+    function handleInput() {
+      state.title = document.getElementById('eventTitle').value;
+      state.location = document.getElementById('eventLocation').value;
+      state.desc = document.getElementById('eventDesc').value;
+      state.alarm = document.getElementById('eventAlarm').value;
+      saveDraft();
+      updatePreviewAndQR();
+    }
+
+    function addSession() {
+      const lastSession = state.sessions[state.sessions.length - 1];
+      state.sessions.push(createDefaultSession(lastSession ? lastSession.start : null));
+      saveDraft();
+      renderSessions();
+      updatePreviewAndQR();
+    }
+
+    function removeSession(index) {
+      if (state.sessions.length <= 1) return;
+      state.sessions.splice(index, 1);
+      saveDraft();
+      renderSessions();
+      updatePreviewAndQR();
+    }
+
+    function updateSessionField(index, field, value) {
+      state.sessions[index][field] = value;
+      // 若修改開始時間導致結束時間早於開始時間，自動將結束時間往後推 1 小時
+      if (field === 'start' && state.sessions[index].end < value) {
+        addDuration(index, 60);
+        return;
+      }
+      saveDraft();
+      updatePreviewAndQR();
+    }
+
+    // 核心貼心功能：根據「開始時間」一鍵加上指定分鐘數
+    function addDuration(index, minutesToAdd) {
+      const startVal = state.sessions[index].start;
+      if (!startVal) return;
+      const startUtcMs = parseTaipeiToUtcMs(startVal);
+      const endUtcMs = startUtcMs + minutesToAdd * 60 * 1000;
+      state.sessions[index].end = toTaipeiInputStr(endUtcMs);
       saveDraft();
       renderSessions();
       updatePreviewAndQR();
@@ -463,7 +546,6 @@
     function resetForm() {
       if (!confirm('確定要清空目前填寫的所有欄位嗎？')) return;
       localStorage.removeItem(STORAGE_KEY);
-      // 清除網址列上的參數
       window.history.replaceState({}, document.title, window.location.pathname);
       state = {
         title: '',
@@ -487,7 +569,8 @@
         card.className = 'session-card';
         card.innerHTML = `
           <div class="session-header">
-            <span>場次 #${idx + 1}</span>${state.sessions.length > 1 ? `<button type="button" class="btn btn-danger-text" onclick="removeSession(${idx})">✕ 刪除此場次</button>` : ''}
+            <span>場次 #${idx + 1}</span>
+            ${state.sessions.length > 1 ? `<button type="button" class="btn btn-danger-text" onclick="removeSession(${idx})">✕ 刪除此場次</button>` : ''}
           </div>
           ${state.sessions.length > 1 ? `
             <div class="form-group">
@@ -504,4 +587,284 @@
               <label>結束時間 (台北時間)</label>
               <input type="datetime-local" value="${sess.end}" onchange="updateSessionField(${idx}, 'end', this.value)" />
               <div class="quick-duration">
-                <button type
+                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 30)">+30分</button>
+                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 60)">+1小時</button>
+                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 90)">+1.5小時</button>
+                <button type="button" class="chip-btn" onclick="addDuration(${idx}, 120)">+2小時</button>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    /* --------------------------------------------------------------------------
+       3. 時間轉換核心：台北時間 (UTC+8) -> 標準 UTC 字串 (YYYYMMDDTHHMMSSZ)
+       -------------------------------------------------------------------------- */
+    function taipeiToUtcCompact(taipeiLocalStr) {
+      const utcMs = parseTaipeiToUtcMs(taipeiLocalStr);
+      return new Date(utcMs).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    }
+
+    function getFullTitle(sess, idx) {
+      const base = state.title.trim() || '未命名會議';
+      if (state.sessions.length > 1 && sess.subTitle && sess.subTitle.trim()) {
+        return `${base} - ${sess.subTitle.trim()}`;
+      }
+      return state.sessions.length > 1 ? `${base} (場次 ${idx + 1})` : base;
+    }
+
+    function formatReadableTaipei(startStr, endStr) {
+      if (!startStr || !endStr) return '時間未設定';
+      const [sDate, sTime] = startStr.split('T');
+      const [eDate, eTime] = endStr.split('T');
+      return sDate === eDate ? `${sDate} ${sTime} ~ ${eTime}` : `${sDate} ${sTime} ~ ${eDate} ${eTime}`;
+    }
+
+    /* --------------------------------------------------------------------------
+       4. Google Calendar 連結產生器 & 右側即時預覽更新
+       -------------------------------------------------------------------------- */
+    function buildGCalUrl(sess, idx) {
+      const fullTitle = getFullTitle(sess, idx);
+      const startUtc = taipeiToUtcCompact(sess.start);
+      const endUtc = taipeiToUtcCompact(sess.end);
+
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: fullTitle,
+        dates: `${startUtc}/${endUtc}`,
+        ctz: 'Asia/Taipei',
+        location: state.location.trim(),
+        details: state.desc.trim()
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    let qrDebounceTimer = null;
+    function updatePreviewAndQR() {
+      document.getElementById('prevTitle').textContent = state.title.trim() || '（未命名活動）';
+      document.getElementById('prevLocation').textContent = `📍 地點：${state.location.trim() || '未指定'}`;
+      const alarmMin = parseInt(state.alarm, 10);
+      document.getElementById('prevAlarm').textContent = alarmMin > 0 ? `🔔 提醒：活動開始前 ${alarmMin} 分鐘` : '🔔 提醒：無';
+
+      const listEl = document.getElementById('prevSessionsList');
+      listEl.innerHTML = '';
+
+      state.sessions.forEach((sess, idx) => {
+        const gcalUrl = buildGCalUrl(sess, idx);
+        const item = document.createElement('div');
+        item.className = 'preview-session-item';
+        item.innerHTML = `
+          <div>
+            <div style="font-weight: 600; font-size: 0.9rem;">${escapeHtml(getFullTitle(sess, idx))}</div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">${formatReadableTaipei(sess.start, sess.end)} (台北)</div>
+          </div>
+          <a href="${gcalUrl}" target="_blank" rel="noopener" class="gcal-link-btn">➕ 加入 Google 日曆</a>
+        `;
+        listEl.appendChild(item);
+      });
+
+      clearTimeout(qrDebounceTimer);
+      qrDebounceTimer = setTimeout(updateQRCode, 400);
+    }
+
+    /* --------------------------------------------------------------------------
+       5. RFC 5545 標準 .ics 檔案組裝與下載（支援多場次與 VALARM 提醒）
+       -------------------------------------------------------------------------- */
+    function escapeICS(str) {
+      return (str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
+    }
+
+    function downloadICS() {
+      const nowUtc = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const alarmMin = parseInt(state.alarm, 10);
+
+      let icsLines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//TeamCalendarGen//TW//ZH',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        'X-WR-TIMEZONE:Asia/Taipei'
+      ];
+
+      state.sessions.forEach((sess, idx) => {
+        const uid = `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}@teamcal`;
+        const dtStart = taipeiToUtcCompact(sess.start);
+        const dtEnd = taipeiToUtcCompact(sess.end);
+        const summary = escapeICS(getFullTitle(sess, idx));
+        const location = escapeICS(state.location.trim());
+        const description = escapeICS(state.desc.trim());
+
+        icsLines.push(
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${nowUtc}`,
+          `DTSTART:${dtStart}`,
+          `DTEND:${dtEnd}`,
+          `SUMMARY:${summary}`,
+          `LOCATION:${location}`,
+          `DESCRIPTION:${description}`
+        );
+
+        if (alarmMin > 0) {
+          icsLines.push(
+            'BEGIN:VALARM',
+            'ACTION:DISPLAY',
+            'DESCRIPTION:Reminder',
+            `TRIGGER:-PT${alarmMin}M`,
+            'END:VALARM'
+          );
+        }
+
+        icsLines.push('END:VEVENT');
+      });
+
+      icsLines.push('END:VCALENDAR');
+
+      const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeFileName = (state.title.trim() || 'meeting').replace(/[\\/:*?"<>|]/g, '_');
+      a.href = url;
+      a.download = `${safeFileName}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('📥 已下載 .ics 行事曆檔案！');
+    }
+
+    /* --------------------------------------------------------------------------
+       6. 無伺服器「原生壓縮短網址」演算法 (短鍵名映射 + 瀏覽器原生 Deflate 壓縮)
+       -------------------------------------------------------------------------- */
+    async function compressToUrlParam(stateObj) {
+      const minified = {
+        t: stateObj.title,
+        l: stateObj.location,
+        d: stateObj.desc,
+        a: stateObj.alarm,
+        s: stateObj.sessions.map(item => [item.start, item.end, item.subTitle || ''])
+      };
+
+      const jsonStr = JSON.stringify(minified);
+      const stream = new Blob([jsonStr]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const compressedBuffer = await new Response(stream).arrayBuffer();
+      const bytes = new Uint8Array(compressedBuffer);
+
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function decompressFromUrl(base64Url) {
+      let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      while (base64.length % 4) base64 += '=';
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const decompressedText = await new Response(stream).text();
+      const minified = JSON.parse(decompressedText);
+
+      return {
+        title: minified.t || '',
+        location: minified.l || '',
+        desc: minified.d || '',
+        alarm: minified.a || '10',
+        sessions: (minified.s || []).map(arr => ({
+          start: arr[0],
+          end: arr[1],
+          subTitle: arr[2] || ''
+        }))
+      };
+    }
+
+    async function generateShareUrl() {
+      const param = await compressToUrlParam(state);
+      const baseUrl = window.location.origin + window.location.pathname;
+      return `${baseUrl}?d=${param}`;
+    }
+
+    async function copyCompressedUrl() {
+      const shareUrl = await generateShareUrl();
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(`🔗 已複製壓縮分享網址（共 ${shareUrl.length} 字元）！`);
+    }
+
+    async function copyEmailRichText() {
+      const shareUrl = await generateShareUrl();
+      const title = state.title.trim() || '團隊會議通知';
+      const location = state.location.trim() || '詳見會議說明';
+      const timeLinesHtml = state.sessions
+        .map((s, i) => `<li><strong>場次 ${i + 1}：</strong>${formatReadableTaipei(s.start, s.end)}（台北時間）</li>`)
+        .join('');
+      const timeLinesText = state.sessions
+        .map((s, i) => `- 場次 ${i + 1}：${formatReadableTaipei(s.start, s.end)}（台北時間）`)
+        .join('\n');
+
+      const htmlContent = `
+        <div style="font-family: sans-serif; border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; padding: 14px; border-radius: 6px; max-width: 520px;">
+          <div style="font-size: 16px; font-weight: bold; color: #1e293b; margin-bottom: 6px;">📅 ${escapeHtml(title)}</div>
+          <div style="font-size: 14px; color: #475569; margin-bottom: 8px;">📍 地點：${escapeHtml(location)}</div>
+          <ul style="font-size: 14px; color: #334155; padding-left: 20px; margin: 8px 0;">${timeLinesHtml}</ul>
+          <div style="margin-top: 12px;">
+            <a href="${shareUrl}" style="display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 8px 14px; border-radius: 5px; font-weight: bold; font-size: 14px;">👉 點此一鍵加入行事曆 (Google / iCal)</a>
+          </div>
+        </div>
+      `;
+
+      const plainTextContent = `【會議通知】${title}\n📍 地點：${location}\n${timeLinesText}\n👉 點此加入行事曆：${shareUrl}`;
+
+      try {
+        const clipboardItem = new ClipboardItem({
+          'text/html': new Blob([htmlContent], { type: 'text/html' }),
+          'text/plain': new Blob([plainTextContent], { type: 'text/plain' })
+        });
+        await navigator.clipboard.write([clipboardItem]);
+        showToast('✉️ 已複製 Email 通知卡片！請直接到信件內文貼上 (Ctrl+V)');
+      } catch (err) {
+        await navigator.clipboard.writeText(plainTextContent);
+        showToast('📋 已複製純文字通知文案！');
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       7. QR Code 即時更新與工具函式
+       -------------------------------------------------------------------------- */
+    async function updateQRCode() {
+      const container = document.getElementById('qrContainer');
+      if (window.location.protocol === 'file:') {
+        container.innerHTML = '<span style="font-size:11px; color:#64748b; text-align:center; padding:6px;">部署上線後<br>自動顯示 QR</span>';
+        return;
+      }
+      const shareUrl = await generateShareUrl();
+      const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&margin=4&data=${encodeURIComponent(shareUrl)}`;
+      container.innerHTML = `<img src="${qrApi}" alt="QR Code" />`;
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+  </script>
+</body>
+</html>
