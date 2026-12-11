@@ -51,6 +51,10 @@
     html.is-redirecting #fastJumpMsg { display: block; }
     .top-bar, .wrap { max-width: 1440px; margin: 0 auto; }
     .top-bar { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .title-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tz-pill-select, .tz-custom-select { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; padding: 3px 9px; border-radius: 99px; font-size: 0.77rem; font-weight: bold; cursor: pointer; width: auto; font-family: inherit; }
+    .tz-pill-select:hover, .tz-custom-select:hover { background: #bfdbfe; }
+    .tz-custom-select { background: #eff6ff; border-style: dashed; }
     .top-actions { display: flex; gap: 8px; align-items: center; }
     .wrap { display: grid; grid-template-columns: 2.1fr 1fr; gap: 18px; align-items: start; }
     @media (max-width: 1200px) { .wrap { grid-template-columns: 1.55fr 1fr; } }
@@ -59,6 +63,7 @@
     h2 { font-size: 1.02rem; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
     label { display: block; font-size: 0.83rem; font-weight: bold; margin: 9px 0 3px; color: #334155; }
     input[type="text"], input[type="datetime-local"], input[type="date"], select, textarea { width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.92rem; font-family: inherit; }
+    .tz-pill-select, .tz-custom-select { width: auto; padding: 3px 9px; border-radius: 99px; font-size: 0.77rem; }
     .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 11px 13px; border-radius: 8px; margin-bottom: 8px; transition: border-color 0.15s; }
     .sess-box.has-err { border-color: #fca5a5; background: #fef2f2; }
     .sess-err { color: #dc2626; font-size: 0.76rem; font-weight: bold; }
@@ -116,7 +121,22 @@
 <div id="fastJumpMsg">&#128197; 正在前往 Google 日曆...</div>
 <div id="mainApp">
   <div class="top-bar">
-    <h1 style="margin:0; font-size:1.32rem;">&#128197; 團隊行事曆產生器 <span style="font-size:0.76rem; background:#dbeafe; color:#1e40af; padding:2px 8px; border-radius:99px;">台北時間 UTC+8</span></h1>
+    <div class="title-group">
+      <h1 style="margin:0; font-size:1.32rem;">&#128197; 團隊行事曆產生器</h1>
+      <select id="tzSelect" class="tz-pill-select" title="選擇活動所在時區（自動記憶偏好）" onchange="onTzChange()">
+        <option value="Asia/Taipei">台北 UTC+8</option>
+        <option value="Asia/Tokyo">東京/首爾 UTC+9</option>
+        <option value="Asia/Bangkok">曼谷/雅加達 UTC+7</option>
+        <option value="Australia/Sydney">雪梨 UTC+10/+11</option>
+        <option value="Pacific/Auckland">奧克蘭 UTC+12/+13</option>
+        <option value="America/Los_Angeles">美西(洛杉磯/溫哥華) UTC-8/-7</option>
+        <option value="America/New_York">美東(紐約/多倫多) UTC-5/-4</option>
+        <option value="Europe/London">倫敦 UTC+0/+1</option>
+        <option value="Europe/Paris">中歐(巴黎/柏林) UTC+1/+2</option>
+        <option value="CUSTOM">其他時區 (UTC偏移)...</option>
+      </select>
+      <select id="tzCustomOffset" class="tz-custom-select" style="display:none;" title="自訂 UTC 時差" onchange="onCustomOffsetChange()"></select>
+    </div>
     <div class="top-actions">
       <button type="button" id="restoreBtn" class="top-btn" style="display:none; color:#2563eb; border-color:#bfdbfe; background:#eff6ff;" onclick="restoreLast()">&#8634; 帶入上次資料</button>
       <button type="button" class="top-btn" onclick="resetAll()">清空重填</button>
@@ -209,9 +229,107 @@
   </div>
 </div>
 <script>
-var TZ = 8 * 3600000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], sessions = [];
+var WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], sessions = [];
 var STORE_KEY = 'teamcal_mem_v4', shareMode = 'email', invalidDateMsg = '';
-var EPOCH_TAIPEI = Date.UTC(2026, 0, 1) - TZ;
+var EPOCH_TAIPEI = Date.UTC(2026, 0, 1) - 8 * 3600000;
+var activeTz = 'Asia/Taipei', customOffsetMin = 480;
+var TZ_META = {
+  'Asia/Taipei': { short: '台北', note: '台北時間' },
+  'Asia/Tokyo': { short: '東京/首爾', note: '東京/首爾時間' },
+  'Asia/Bangkok': { short: '曼谷/雅加達', note: '曼谷/雅加達時間' },
+  'Australia/Sydney': { short: '雪梨', note: '雪梨時間' },
+  'Pacific/Auckland': { short: '奧克蘭', note: '奧克蘭時間' },
+  'America/Los_Angeles': { short: '美西', note: '美西時間' },
+  'America/New_York': { short: '美東', note: '美東時間' },
+  'Europe/London': { short: '倫敦', note: '倫敦時間' },
+  'Europe/Paris': { short: '中歐', note: '中歐時間' }
+};
+
+function fmtOffsetStr(min) {
+  var sign = min >= 0 ? '+' : '-';
+  var abs = Math.abs(min), h = Math.floor(abs / 60), m = abs % 60;
+  return 'UTC' + sign + h + (m ? (':' + String(m).padStart(2, '0')) : '');
+}
+function getTzInfo() {
+  if (activeTz === 'CUSTOM') {
+    var lbl = fmtOffsetStr(customOffsetMin);
+    return { short: lbl, note: lbl + ' 時間' };
+  }
+  return TZ_META[activeTz] || { short: '台北', note: '台北時間' };
+}
+function getZoneOffsetMin(utcMs, timeZone) {
+  try {
+    var dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false
+    });
+    var parts = dtf.formatToParts(new Date(utcMs)), map = {};
+    for (var i = 0; i < parts.length; i++) map[parts[i].type] = parts[i].value;
+    var hr = map.hour === '24' ? 0 : +map.hour;
+    var asUtc = Date.UTC(+map.year, +map.month - 1, +map.day, hr, +map.minute, +map.second);
+    return Math.round((asUtc - utcMs) / 60000);
+  } catch (e) { return 480; }
+}
+function zoneToMs(str) {
+  var a = str.split('T'), d = a[0].split('-'), t = (a[1] || '00:00').split(':');
+  var wallUtc = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +t[1]);
+  if (activeTz === 'CUSTOM') return wallUtc - customOffsetMin * 60000;
+  var off1 = getZoneOffsetMin(wallUtc, activeTz);
+  var guess = wallUtc - off1 * 60000;
+  var off2 = getZoneOffsetMin(guess, activeTz);
+  return wallUtc - off2 * 60000;
+}
+function msToZone(ms) {
+  var offMin = activeTz === 'CUSTOM' ? customOffsetMin : getZoneOffsetMin(ms, activeTz);
+  var d = new Date(ms + offMin * 60000);
+  return String(d.getUTCFullYear()).padStart(4,'0') + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0') + 'T' + String(d.getUTCHours()).padStart(2,'0') + ':' + String(d.getUTCMinutes()).padStart(2,'0');
+}
+function getNowZoneParts() {
+  var d = new Date(zoneToMs(msToZone(Date.now())));
+  var offMin = activeTz === 'CUSTOM' ? customOffsetMin : getZoneOffsetMin(Date.now(), activeTz);
+  var z = new Date(Date.now() + offMin * 60000);
+  return { y: z.getUTCFullYear(), m: z.getUTCMonth() + 1, d: z.getUTCDate(), w: z.getUTCDay() || 7 };
+}
+function populateCustomOffsets() {
+  var sel = document.getElementById('tzCustomOffset');
+  if (!sel || sel.options.length) return;
+  var offsets = [-660,-600,-570,-540,-480,-420,-360,-300,-240,-210,-180,-120,-60,0,60,120,180,210,240,270,300,330,345,360,390,420,480,525,540,570,600,630,660,720,765,780,840];
+  sel.innerHTML = offsets.map(function(m) {
+    return '<option value="' + m + '"' + (m === customOffsetMin ? ' selected' : '') + '>' + fmtOffsetStr(m) + '</option>';
+  }).join('');
+}
+function persistTzPref() {
+  try {
+    var mem = loadMem();
+    mem.tz = activeTz;
+    mem.customOffset = customOffsetMin;
+    localStorage.setItem(STORE_KEY, JSON.stringify(mem));
+  } catch (e) {}
+}
+function onTzChange() {
+  var sel = document.getElementById('tzSelect');
+  var cSel = document.getElementById('tzCustomOffset');
+  activeTz = sel.value;
+  if (activeTz === 'CUSTOM') {
+    populateCustomOffsets();
+    cSel.style.display = 'inline-block';
+    cSel.value = String(customOffsetMin);
+  } else {
+    cSel.style.display = 'none';
+  }
+  persistTzPref();
+  renderSess();
+  updateUI();
+}
+function onCustomOffsetChange() {
+  var cSel = document.getElementById('tzCustomOffset');
+  customOffsetMin = parseInt(cSel.value, 10) || 0;
+  persistTzPref();
+  renderSess();
+  updateUI();
+}
 
 function normList(arr) {
   return (arr || []).map(function(x) { return typeof x === 'string' ? { v: x, p: false } : x; });
@@ -226,9 +344,9 @@ function loadMem() {
     var raw = JSON.parse(localStorage.getItem(STORE_KEY));
     if (!raw) {
       var prev = JSON.parse(localStorage.getItem('teamcal_mem_v3')) || JSON.parse(localStorage.getItem('teamcal_mem_v2'));
-      if (prev) raw = { titles: normList(prev.titles), locs: normList(prev.locs), descs: [], times: [], alarm: (prev.last && prev.last.a) || '10', mode: 'email', last: prev.last };
+      if (prev) raw = { titles: normList(prev.titles), locs: normList(prev.locs), descs: [], times: [], alarm: (prev.last && prev.last.a) || '10', mode: 'email', tz: 'Asia/Taipei', customOffset: 480, last: prev.last };
     }
-    if (!raw) return { titles: [], locs: [], descs: [], times: [], alarm: '10', mode: 'email', last: null };
+    if (!raw) return { titles: [], locs: [], descs: [], times: [], alarm: '10', mode: 'email', tz: 'Asia/Taipei', customOffset: 480, last: null };
     return {
       titles: normList(raw.titles),
       locs: normList(raw.locs),
@@ -236,9 +354,11 @@ function loadMem() {
       times: normList(raw.times),
       alarm: raw.alarm || '10',
       mode: raw.mode || 'email',
+      tz: raw.tz || 'Asia/Taipei',
+      customOffset: typeof raw.customOffset === 'number' ? raw.customOffset : 480,
       last: raw.last || null
     };
-  } catch (e) { return { titles: [], locs: [], descs: [], times: [], alarm: '10', mode: 'email', last: null }; }
+  } catch (e) { return { titles: [], locs: [], descs: [], times: [], alarm: '10', mode: 'email', tz: 'Asia/Taipei', customOffset: 480, last: null }; }
 }
 function upsertItem(list, val, max) {
   var existing = list.find(function(x) { return x.v === val; });
@@ -254,7 +374,7 @@ function saveMem() {
     var d = document.getElementById('d').value.trim();
     var a = document.getElementById('a').value;
     var ad = isAllDay();
-    var durMs = Math.max(1800000, taipeiToMs(sessions[0].e) - taipeiToMs(sessions[0].s));
+    var durMs = Math.max(1800000, zoneToMs(sessions[0].e) - zoneToMs(sessions[0].s));
     if (t && t !== '未命名會議') mem.titles = upsertItem(mem.titles, t, 3);
     if (l) mem.locs = upsertItem(mem.locs, l, 5);
     if (d) mem.descs = upsertItem(mem.descs, d, 3);
@@ -266,6 +386,8 @@ function saveMem() {
     }
     mem.alarm = a;
     mem.mode = shareMode;
+    mem.tz = activeTz;
+    mem.customOffset = customOffsetMin;
     mem.last = { t: t, l: l, d: d, a: a, ad: ad, durMs: durMs };
     localStorage.setItem(STORE_KEY, JSON.stringify(mem));
     renderChips(); renderSess();
@@ -382,7 +504,7 @@ function restoreLast() {
   document.getElementById('a').value = mem.last.a || '10';
   document.getElementById('allDay').checked = !!mem.last.ad;
   var st = Math.ceil(Date.now() / 3600000) * 3600000;
-  sessions = [{ s: msToTaipei(st), e: msToTaipei(st + (mem.last.durMs || 3600000)), sub: '' }];
+  sessions = [{ s: msToZone(st), e: msToZone(st + (mem.last.durMs || 3600000)), sub: '' }];
   renderSess(); updateUI();
 }
 function zhNum(s) {
@@ -439,9 +561,8 @@ function smartParse(isAuto) {
   var titleSrc = labeledTitle ? '' : (freeLines[0] || '').replace(/：/g, ':').replace(/～|—|–/g, '-');
   var extraNotes = labeledNotes.concat(freeLines.slice(1)).join('\n');
 
-  var nowTaipei = new Date(Date.now() + TZ);
-  var baseY = nowTaipei.getUTCFullYear(), baseM = nowTaipei.getUTCMonth() + 1, baseD = nowTaipei.getUTCDate();
-  var curW = nowTaipei.getUTCDay() || 7;
+  var nowZ = getNowZoneParts();
+  var baseY = nowZ.y, baseM = nowZ.m, baseD = nowZ.d, curW = nowZ.w;
   var wMap = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'日':7,'天':7 };
   var addMap = { '今天':0,'今日':0,'明天':1,'明日':1,'後天':2,'大後天':3 };
 
@@ -634,7 +755,7 @@ function smartParse(isAuto) {
     if (eh >= 0) {
       sessions[0].e = eDateStr + 'T' + String(eh).padStart(2,'0') + ':' + String(em).padStart(2,'0');
     } else {
-      sessions[0].e = msToTaipei(taipeiToMs(startStr) + durMin * 60000);
+      sessions[0].e = msToZone(zoneToMs(startStr) + durMin * 60000);
     }
     renderSess();
   }
@@ -656,15 +777,7 @@ function smartParse(isAuto) {
   }
 }
 function isAllDay() { return document.getElementById('allDay').checked; }
-function msToTaipei(ms) {
-  var d = new Date(ms + TZ);
-  return String(d.getUTCFullYear()).padStart(4,'0') + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0') + 'T' + String(d.getUTCHours()).padStart(2,'0') + ':' + String(d.getUTCMinutes()).padStart(2,'0');
-}
-function taipeiToMs(str) {
-  var a = str.split('T'), d = a[0].split('-'), t = (a[1] || '00:00').split(':');
-  return Date.UTC(+d[0], +d[1]-1, +d[2], +t[0], +t[1]) - TZ;
-}
-function toUtcZ(str) { return new Date(taipeiToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'; }
+function toUtcZ(str) { return new Date(zoneToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'; }
 function toDateCompact(str, addDays) {
   var p = str.split('T')[0].split('-'), d = new Date(Date.UTC(+p[0], +p[1]-1, +p[2] + (addDays || 0)));
   return String(d.getUTCFullYear()).padStart(4,'0') + String(d.getUTCMonth()+1).padStart(2,'0') + String(d.getUTCDate()).padStart(2,'0');
@@ -682,20 +795,20 @@ function fmtTime(sStr, eStr) {
   return s[0] === e[0] ? (s[0] + ' ' + getDay(s[0]) + ' ' + s[1] + ' ~ ' + e[1]) : (s[0] + ' ' + getDay(s[0]) + ' ' + s[1] + ' ~ ' + e[0] + ' ' + getDay(e[0]) + ' ' + e[1]);
 }
 function newSess(base) {
-  var st = base ? (taipeiToMs(base) + 86400000) : (Math.ceil(Date.now() / 3600000) * 3600000);
-  return { s: msToTaipei(st), e: msToTaipei(st + 3600000), sub: '' };
+  var st = base ? (zoneToMs(base) + 86400000) : (Math.ceil(Date.now() / 3600000) * 3600000);
+  return { s: msToZone(st), e: msToZone(st + 3600000), sub: '' };
 }
 function addSess() { sessions.push(newSess(sessions[sessions.length-1].s)); renderSess(); updateUI(); }
 function delSess(i) { sessions.splice(i, 1); renderSess(); updateUI(); }
 function syncStart(i, val, blur) {
   if (!val || (!blur && parseInt(val.split('-')[0], 10) < 1900)) return;
   if (i === 0) invalidDateMsg = '';
-  var ad = isAllDay(), oldS = taipeiToMs(sessions[i].s), dur = Math.max(3600000, taipeiToMs(sessions[i].e) - oldS);
+  var ad = isAllDay(), oldS = zoneToMs(sessions[i].s), dur = Math.max(3600000, zoneToMs(sessions[i].e) - oldS);
   sessions[i].s = ad ? (val + 'T' + (sessions[i].s.split('T')[1] || '09:00')) : val;
   if (ad) {
-    var days = Math.max(0, Math.round((taipeiToMs(sessions[i].e.split('T')[0] + 'T00:00') - oldS) / 86400000));
-    sessions[i].e = msToTaipei(taipeiToMs(val + 'T00:00') + days * 86400000).split('T')[0] + 'T' + (sessions[i].e.split('T')[1] || '10:00');
-  } else { sessions[i].e = msToTaipei(taipeiToMs(sessions[i].s) + dur); }
+    var days = Math.max(0, Math.round((zoneToMs(sessions[i].e.split('T')[0] + 'T00:00') - oldS) / 86400000));
+    sessions[i].e = msToZone(zoneToMs(val + 'T00:00') + days * 86400000).split('T')[0] + 'T' + (sessions[i].e.split('T')[1] || '10:00');
+  } else { sessions[i].e = msToZone(zoneToMs(sessions[i].s) + dur); }
   var el = document.getElementById('end_' + i);
   if (el) { el.value = ad ? sessions[i].e.split('T')[0] : sessions[i].e; el.min = ad ? sessions[i].s.split('T')[0] : sessions[i].s; }
   updateUI();
@@ -708,7 +821,7 @@ function syncEnd(i, val, blur) {
 }
 function addMin(i, m) {
   if (!m) return;
-  sessions[i].e = msToTaipei(taipeiToMs(sessions[i].s) + (+m) * 60000);
+  sessions[i].e = msToZone(zoneToMs(sessions[i].s) + (+m) * 60000);
   var el = document.getElementById('end_' + i);
   if (el) el.value = sessions[i].e;
   updateUI();
@@ -722,7 +835,7 @@ function resetAll() {
 }
 function isSessValid(sess) {
   if (isAllDay()) return sess.e.split('T')[0] >= sess.s.split('T')[0];
-  return taipeiToMs(sess.e) > taipeiToMs(sess.s);
+  return zoneToMs(sess.e) > zoneToMs(sess.s);
 }
 function validateForm() {
   var title = document.getElementById('t').value.trim();
@@ -739,7 +852,7 @@ function validateForm() {
 }
 function renderSess() {
   var html = '', ad = isAllDay(), tp = ad ? 'date' : 'datetime-local', opts = '<option value="">+自訂時數</option>';
-  var mem = loadMem();
+  var mem = loadMem(), tzShort = getTzInfo().short;
   for (var h = 1; h <= 8; h++) opts += '<option value="' + (h * 60) + '">+' + h + ' 小時</option>';
   for (var i = 0; i < sessions.length; i++) {
     var x = sessions[i], sv = ad ? x.s.split('T')[0] : x.s, ev = ad ? x.e.split('T')[0] : x.e;
@@ -749,8 +862,8 @@ function renderSess() {
     var qb = ad ? '' : '<div class="quick-bar"><button type="button" class="btn-sm" onclick="addMin('+i+',30)">+30分</button><button type="button" class="btn-sm" onclick="addMin('+i+',60)">+1小時</button><button type="button" class="btn-sm" onclick="addMin('+i+',90)">+1.5小時</button><button type="button" class="btn-sm" onclick="addMin('+i+',120)">+2小時</button><select class="custom-hr-select" onchange="addMin('+i+',this.value);this.value=\'\';">'+opts+'</select></div>';
     html += '<div id="sessBox_'+i+'" class="sess-box"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:#2563eb;margin-bottom:6px;font-size:0.9rem;"><span>場次 #'+(i+1)+' <span id="sessErr_'+i+'" class="sess-err" style="display:none;margin-left:6px;"></span></span>'+(sessions.length>1?'<button type="button" class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>':'')+'</div>'+
       (sessions.length>1?'<input type="text" placeholder="子場次標題（選填）" value="'+escHtml(x.sub)+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:6px;">':'')+
-      '<div class="row2"><div><label style="margin-top:0;">開始'+(ad?'日期':' (台北)')+' <span id="startWd_'+i+'" class="wd-badge"></span></label><input id="start_'+i+'" type="'+tp+'" value="'+sv+'" oninput="syncStart('+i+',this.value,false)" onblur="syncStart('+i+',this.value,true)">'+tb+'</div>'+
-      '<div><label style="margin-top:0;">結束'+(ad?'日期':' (台北)')+' <span id="endWd_'+i+'" class="wd-badge"></span></label><input id="end_'+i+'" type="'+tp+'" value="'+ev+'" min="'+sv+'" oninput="syncEnd('+i+',this.value,false)" onblur="syncEnd('+i+',this.value,true)">'+qb+'</div></div></div>';
+      '<div class="row2"><div><label style="margin-top:0;">開始'+(ad?'日期':' ('+escHtml(tzShort)+')')+' <span id="startWd_'+i+'" class="wd-badge"></span></label><input id="start_'+i+'" type="'+tp+'" value="'+sv+'" oninput="syncStart('+i+',this.value,false)" onblur="syncStart('+i+',this.value,true)">'+tb+'</div>'+
+      '<div><label style="margin-top:0;">結束'+(ad?'日期':' ('+escHtml(tzShort)+')')+' <span id="endWd_'+i+'" class="wd-badge"></span></label><input id="end_'+i+'" type="'+tp+'" value="'+ev+'" min="'+sv+'" oninput="syncEnd('+i+',this.value,false)" onblur="syncEnd('+i+',this.value,true)">'+qb+'</div></div></div>';
   }
   document.getElementById('sessList').innerHTML = html;
 }
@@ -772,12 +885,13 @@ function toB64Url(bytes) {
 }
 function buildTimeCode(sess) {
   if (isAllDay()) {
-    var sDays = Math.round((taipeiToMs(sess.s.split('T')[0] + 'T00:00') - EPOCH_TAIPEI) / 86400000);
-    var spanDays = Math.max(1, Math.round((taipeiToMs(sess.e.split('T')[0] + 'T00:00') - taipeiToMs(sess.s.split('T')[0] + 'T00:00')) / 86400000) + 1);
+    var sDays = Math.round((Date.UTC(+sess.s.slice(0,4), +sess.s.slice(5,7)-1, +sess.s.slice(8,10)) - Date.UTC(2026, 0, 1)) / 86400000);
+    var spanDays = Math.max(1, Math.round((Date.UTC(+sess.e.slice(0,4), +sess.e.slice(5,7)-1, +sess.e.slice(8,10)) - Date.UTC(+sess.s.slice(0,4), +sess.s.slice(5,7)-1, +sess.s.slice(8,10))) / 86400000) + 1);
     return 'd' + sDays.toString(36) + '.' + spanDays.toString(36);
   }
-  var sMin = Math.round((taipeiToMs(sess.s) - EPOCH_TAIPEI) / 60000);
-  var durMin = Math.max(1, Math.round((taipeiToMs(sess.e) - taipeiToMs(sess.s)) / 60000));
+  var sMs = zoneToMs(sess.s), eMs = zoneToMs(sess.e);
+  var sMin = Math.round((sMs - EPOCH_TAIPEI) / 60000);
+  var durMin = Math.max(1, Math.round((eMs - sMs) / 60000));
   return sMin.toString(36) + '.' + durMin.toString(36);
 }
 async function shortLink(i) {
@@ -798,7 +912,7 @@ function buildEmailHtml() {
   var title = document.getElementById('t').value.trim() || '（請填寫活動名稱）';
   var loc = document.getElementById('l').value.trim();
   var desc = document.getElementById('d').value.trim();
-  var tz = isAllDay() ? '' : '（台北時間）';
+  var tz = isAllDay() ? '' : ('（' + escHtml(getTzInfo().note) + '）');
   var locHtml = loc ? ('<br><span style="font-size:13px;color:#475569;">&#128205; 地點：' + escHtml(loc) + '</span>') : '';
   var descHtml = desc ? ('<div style="margin-top:5px;font-size:13px;color:#475569;white-space:pre-wrap;">說明：' + escHtml(desc) + '</div>') : '';
   var boxStyle = 'border:1px solid #e2e8f0;border-left:3px solid #64748b;padding:11px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;color:#1e293b;';
@@ -810,7 +924,7 @@ function buildEmailHtml() {
     var lh = '';
     for (var i = 0; i < sessions.length; i++) {
       var u = gcalLink(i), tStr = fmtTime(sessions[i].s, sessions[i].e);
-      lh += '<li style="margin-bottom:5px;font-size:13px;color:#334155;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+'）&nbsp;<a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></li>';
+      lh += '<li style="margin-bottom:5px;font-size:13px;color:#334155;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+tz+'）&nbsp;<a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></li>';
     }
     return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b>'+locHtml+descHtml+'<ul style="padding-left:18px;margin:8px 0 2px;">'+lh+'</ul></div>';
   }
@@ -819,7 +933,7 @@ function buildLinePreviewHtml() {
   var title = document.getElementById('t').value.trim() || '（請填寫活動名稱）';
   var loc = document.getElementById('l').value.trim();
   var desc = document.getElementById('d').value.trim();
-  var tz = isAllDay() ? '' : '（台北時間）';
+  var tz = isAllDay() ? '' : ('（' + escHtml(getTzInfo().note) + '）');
   var mockBase = (location.protocol === 'file:') ? 'https://calendar.google.com/...' : (location.origin + location.pathname + '?g=...');
   var lines = ['📅 ' + escHtml(title)];
   if (loc) lines.push('📍 地點：' + escHtml(loc));
@@ -923,7 +1037,7 @@ async function copyLineMsg() {
   var title = document.getElementById('t').value.trim();
   var loc = document.getElementById('l').value.trim();
   var desc = document.getElementById('d').value.trim();
-  var tz = isAllDay() ? '' : '（台北時間）';
+  var tz = isAllDay() ? '' : ('（' + getTzInfo().note + '）');
   var out = ['📅 ' + title];
   if (loc) out.push('📍 地點：' + loc);
   if (sessions.length === 1) {
@@ -950,13 +1064,13 @@ async function copyShort() {
 async function copyEmail() {
   if (!validateForm().ok) return;
   saveMem();
-  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : '（台北時間）';
+  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : ('（' + getTzInfo().note + '）');
   var html = buildEmailHtml(), plain = '';
   if (sessions.length === 1) {
     plain = '【'+title+'】'+(loc?'\n地點：'+loc:'')+'\n時間：'+fmtTime(sessions[0].s, sessions[0].e)+tz+(desc?'\n說明：'+desc:'')+'\n加入 Google 日曆：'+gcalLink(0);
   } else {
     var lp = [];
-    for (var i = 0; i < sessions.length; i++) lp.push('- '+getTitle(i)+'（'+fmtTime(sessions[i].s, sessions[i].e)+'）：'+gcalLink(i));
+    for (var i = 0; i < sessions.length; i++) lp.push('- '+getTitle(i)+'（'+fmtTime(sessions[i].s, sessions[i].e)+tz+'）：'+gcalLink(i));
     plain = '【'+title+'】'+(loc?'\n地點：'+loc:'')+(desc?'\n說明：'+desc:'')+'\n'+lp.join('\n');
   }
   await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'})})]);
@@ -964,6 +1078,16 @@ async function copyEmail() {
 }
 (function init() {
   var mem = loadMem();
+  activeTz = mem.tz || 'Asia/Taipei';
+  customOffsetMin = typeof mem.customOffset === 'number' ? mem.customOffset : 480;
+  var sel = document.getElementById('tzSelect');
+  var cSel = document.getElementById('tzCustomOffset');
+  if (sel) sel.value = activeTz;
+  if (activeTz === 'CUSTOM' && cSel) {
+    populateCustomOffsets();
+    cSel.style.display = 'inline-block';
+    cSel.value = String(customOffsetMin);
+  }
   if (mem.alarm) document.getElementById('a').value = mem.alarm;
   sessions = [newSess()];
   renderChips(); renderSess();
