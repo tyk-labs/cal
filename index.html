@@ -582,9 +582,19 @@ function smartParse(isAuto) {
     }
   }
 
-  var timeSrc = (labeledTime || freeLines[0] || '').replace(/：/g, ':').replace(/～|—|–/g, '-');
-  var locSrc = labeledLoc ? '' : (freeLines[0] || '').replace(/：/g, ':').replace(/～|—|–/g, '-');
-  var titleSrc = labeledTitle ? '' : (freeLines[0] || '').replace(/：/g, ':').replace(/～|—|–/g, '-');
+  var firstLine = freeLines[0] || '';
+  var urlPattern = /https?:\/\/[^\s，,。；;）)]+/gi;
+  var inlineUrl = (firstLine.match(urlPattern) || (labeledLoc && labeledLoc.match(urlPattern)) || [])[0] || '';
+
+  function textForParsing(text) {
+    return text.replace(urlPattern, ' ')
+      .replace(/：/g, ':')
+      .replace(/～|—|–/g, '-');
+  }
+
+  var timeSrc = textForParsing(labeledTime || firstLine);
+  var locSrc = labeledLoc ? '' : textForParsing(firstLine);
+  var titleSrc = labeledTitle ? '' : textForParsing(firstLine);
   var extraNotes = labeledNotes.concat(freeLines.slice(1)).join('\n');
 
   var nowZ = getNowZoneParts();
@@ -684,11 +694,14 @@ function smartParse(isAuto) {
     }
     var m = 0;
     if (mStr === '半') m = 30;
-    else if (mStr) m = zhNum(mStr.replace(/[:分]/g, '')) || 0;
+    else if (mStr) m = zhNum(mStr.replace(/[\s:分]/g, '')) || 0;
     return { h: h, m: m };
   }
 
-  var tPart = '(上午|早上|中午|下午|晚上|晚間)?\\s*([0-9一二兩三四五六七八九十]{1,2})\\s*(?:點|:|時)\\s*(半|[0-9一二三四五六七八九十]{1,2}分?)?';
+  var tPart =
+    '(上午|早上|中午|下午|晚上|晚間)?\\s*' +
+    '([0-9一二兩三四五六七八九十]{1,2})\\s*(?:點|:|時)\\s*' +
+    '(半|[0-9一二三四五六七八九十]{1,2}(?:\\s*分)?)?';
   var mRange = timeSrc.match(new RegExp(tPart + '\\s*(?:-|到|至)\\s*' + tPart));
   var mSingle = !mRange && timeSrc.match(new RegExp(tPart));
   var mMerOnly = !mRange && !mSingle && timeSrc.match(/(早上|上午|中午|下午|晚上|晚間)/);
@@ -720,22 +733,26 @@ function smartParse(isAuto) {
     }
   }
 
+  var timeSrcNoDate = timeSrc;
+  if (mDateRange) timeSrcNoDate = timeSrcNoDate.replace(mDateRange[0], ' ');
+  else if (mSingleDate) timeSrcNoDate = timeSrcNoDate.replace(mSingleDate[0], ' ');
+  var partialRangeHint = eh < 0 && !mDur && !isMultiDay && (
+    /[0-9一二兩三四五六七八九十半:]\s*(?:-|到|至)\s*[0-9一二兩三四五六七八九十]/.test(timeSrcNoDate) ||
+    (isMultiDay && timeFound)
+  );
+
   var loc = labeledLoc;
   var workTitle = titleSrc ? stripTimeFrom(titleSrc) : '';
   if (!loc && locSrc) {
     var workLoc = stripTimeFrom(locSrc);
     var roomCore = '(?:(?:[^\\s，,。；;！!？?]+\\s)?[^\\s，,。；;！!？?]*?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部|教室|辦公室)[A-Za-z0-9\\-一二三四五六七八九十]*)';
-    var mUrl = workLoc.match(/https?:\/\/[^\s，,。；;）)]+/i);
-    var mWhitelist = !mUrl && workLoc.match(/(?:在|於)?\s*((?:國科會\s*)?2\s*樓會議室\s*(?:1[0-4]|[1-9])(?:\s*會議室)?)/);
-    var mVirtual = !mUrl && !mWhitelist && workLoc.match(/(?:在|於|用|透過)?\s*(Google\s*Meet|MS\s*Teams|Microsoft\s*Teams|Zoom|Teams|Webex|Meet|線上會議|視訊會議)(?:會議)?/i);
-    var mLocRoomPrep = !mUrl && !mWhitelist && !mVirtual && workLoc.match(new RegExp('(?:在|於)\\s*(' + roomCore + ')'));
-    var mLocRoomBare = !mUrl && !mWhitelist && !mVirtual && !mLocRoomPrep && workLoc.match(new RegExp('(?:^|[，,。；;\\s])(' + roomCore + ')(?=[，,。；;\\s]|$)'));
-    var mLocGeneral = !mUrl && !mWhitelist && !mVirtual && !mLocRoomPrep && !mLocRoomBare && workLoc.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
+    var mWhitelist = workLoc.match(/(?:在|於)?\s*((?:國科會\s*)?2\s*樓會議室\s*(?:1[0-4]|[1-9])(?:\s*會議室)?)/);
+    var mVirtual = !mWhitelist && workLoc.match(/(?:在|於|用|透過)?\s*(Google\s*Meet|MS\s*Teams|Microsoft\s*Teams|Zoom|Teams|Webex|Meet|線上會議|視訊會議)(?:會議)?/i);
+    var mLocRoomPrep = !mWhitelist && !mVirtual && workLoc.match(new RegExp('(?:在|於)\\s*(' + roomCore + ')'));
+    var mLocRoomBare = !mWhitelist && !mVirtual && !mLocRoomPrep && workLoc.match(new RegExp('(?:^|[，,。；;\\s])(' + roomCore + ')(?=[，,。；;\\s]|$)'));
+    var mLocGeneral = !mWhitelist && !mVirtual && !mLocRoomPrep && !mLocRoomBare && workLoc.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
 
-    if (mUrl) {
-      loc = mUrl[0];
-      if (workTitle) workTitle = workTitle.replace(mUrl[0], ' ');
-    } else if (mWhitelist) {
+    if (mWhitelist) {
       loc = mWhitelist[1].replace(/\s+/g, ' ').trim();
       if (workTitle) workTitle = workTitle.replace(mWhitelist[0], ' __LOC__ ');
     } else if (mVirtual) {
@@ -752,6 +769,8 @@ function smartParse(isAuto) {
     } else if (mLocGeneral) {
       loc = mLocGeneral[1].replace(/^(開|舉辦|進行|召開)/, '').trim();
       if (workTitle) workTitle = workTitle.replace(mLocGeneral[0], ' __LOC__ ');
+    } else if (inlineUrl) {
+      loc = inlineUrl;
     }
   }
 
@@ -771,7 +790,7 @@ function smartParse(isAuto) {
   if (loc) document.getElementById('l').value = loc;
   if (extraNotes) document.getElementById('d').value = extraNotes;
 
-  var autoAllDay = explicitAllDay || isMultiDay || (dateFound && !timeFound);
+  var autoAllDay = explicitAllDay || (isMultiDay && !timeFound) || (dateFound && !timeFound);
   var sDateStr = String(startDt.getUTCFullYear()).padStart(4,'0') + '-' + String(startDt.getUTCMonth()+1).padStart(2,'0') + '-' + String(startDt.getUTCDate()).padStart(2,'0');
   var eDtFinal = endDt || startDt;
   var eDateStr = String(eDtFinal.getUTCFullYear()).padStart(4,'0') + '-' + String(eDtFinal.getUTCMonth()+1).padStart(2,'0') + '-' + String(eDtFinal.getUTCDate()).padStart(2,'0');
@@ -799,6 +818,13 @@ function smartParse(isAuto) {
     if (invalidDateMsg) {
       stEl.style.color = '#dc2626';
       stEl.textContent = '⚠️ ' + invalidDateMsg + '，請修正左側日期';
+    } else if (partialRangeHint || (isMultiDay && timeFound && eh < 0)) {
+      stEl.style.color = '#b45309';
+      var pWarn = [];
+      if (dateFound || timeFound) pWarn.push(fmtTime(sessions[0].s, sessions[0].e));
+      if (loc) pWarn.push(loc);
+      if (title) pWarn.push(title);
+      stEl.textContent = '⚠️ 偵測到起迄字眼但僅辨識到開始時間，請核對結束時間' + (pWarn.length ? ('（目前填入：' + pWarn.join(' ｜ ') + '）') : '');
     } else {
       stEl.style.color = '#047857';
       var parts = [];
