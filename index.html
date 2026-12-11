@@ -790,22 +790,23 @@ async function shortLink(i) {
 }
 function buildEmailHtml() {
   var title = document.getElementById('t').value.trim() || '（請填寫活動名稱）';
-  var loc = document.getElementById('l').value.trim() || '詳見會議說明';
+  var loc = document.getElementById('l').value.trim();
   var desc = document.getElementById('d').value.trim();
   var tz = isAllDay() ? '' : '（台北時間）';
+  var locHtml = loc ? ('<br><span style="font-size:13px;color:#475569;">&#128205; 地點：' + escHtml(loc) + '</span>') : '';
   var descHtml = desc ? ('<div style="margin-top:5px;font-size:13px;color:#475569;white-space:pre-wrap;">說明：' + escHtml(desc) + '</div>') : '';
   var boxStyle = 'border:1px solid #e2e8f0;border-left:3px solid #64748b;padding:11px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;color:#1e293b;';
   var linkStyle = 'display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 10px;border-radius:4px;text-decoration:none;font-weight:bold;font-size:12.5px;';
   if (sessions.length === 1) {
     var u = gcalLink(0), tStr = fmtTime(sessions[0].s, sessions[0].e);
-    return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b><br><span style="font-size:13px;color:#475569;">&#128205; 地點：'+escHtml(loc)+'</span><br><span style="font-size:13px;color:#334155;">&#128338; 時間：'+tStr+tz+'</span>'+descHtml+'<div style="margin-top:8px;"><a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></div></div>';
+    return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b>'+locHtml+'<br><span style="font-size:13px;color:#334155;">&#128338; 時間：'+tStr+tz+'</span>'+descHtml+'<div style="margin-top:8px;"><a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></div></div>';
   } else {
     var lh = '';
     for (var i = 0; i < sessions.length; i++) {
       var u = gcalLink(i), tStr = fmtTime(sessions[i].s, sessions[i].e);
       lh += '<li style="margin-bottom:5px;font-size:13px;color:#334155;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+'）&nbsp;<a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></li>';
     }
-    return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b><br><span style="font-size:13px;color:#475569;">&#128205; 地點：'+escHtml(loc)+'</span>'+descHtml+'<ul style="padding-left:18px;margin:8px 0 2px;">'+lh+'</ul></div>';
+    return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b>'+locHtml+descHtml+'<ul style="padding-left:18px;margin:8px 0 2px;">'+lh+'</ul></div>';
   }
 }
 function buildLinePreviewHtml() {
@@ -943,14 +944,14 @@ async function copyShort() {
 async function copyEmail() {
   if (!validateForm().ok) return;
   saveMem();
-  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim() || '詳見會議說明', desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : '（台北時間）';
+  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : '（台北時間）';
   var html = buildEmailHtml(), plain = '';
   if (sessions.length === 1) {
-    plain = '【'+title+'】\n地點：'+loc+'\n時間：'+fmtTime(sessions[0].s, sessions[0].e)+tz+(desc?'\n說明：'+desc:'')+'\n加入 Google 日曆：'+gcalLink(0);
+    plain = '【'+title+'】'+(loc?'\n地點：'+loc:'')+'\n時間：'+fmtTime(sessions[0].s, sessions[0].e)+tz+(desc?'\n說明：'+desc:'')+'\n加入 Google 日曆：'+gcalLink(0);
   } else {
     var lp = [];
     for (var i = 0; i < sessions.length; i++) lp.push('- '+getTitle(i)+'（'+fmtTime(sessions[i].s, sessions[i].e)+'）：'+gcalLink(i));
-    plain = '【'+title+'】\n地點：'+loc+(desc?'\n說明：'+desc:'')+'\n'+lp.join('\n');
+    plain = '【'+title+'】'+(loc?'\n地點：'+loc:'')+(desc?'\n說明：'+desc:'')+'\n'+lp.join('\n');
   }
   await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'})})]);
   alert('已複製 Email 通知卡片，請直接貼上信件內文！');
