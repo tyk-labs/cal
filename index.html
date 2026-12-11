@@ -24,11 +24,11 @@
     })();
   </script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 14px 20px 24px; margin: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 14px 20px 20px; margin: 0; }
     #fastJumpMsg { display: none; text-align: center; padding-top: 25vh; font-size: 1.1rem; color: #475569; }
     html.is-redirecting #mainApp { display: none; }
     html.is-redirecting #fastJumpMsg { display: block; }
-    .top-bar, .wrap, .foot-sign { max-width: 1440px; margin: 0 auto; }
+    .top-bar, .wrap { max-width: 1440px; margin: 0 auto; }
     .top-bar { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .top-actions { display: flex; gap: 8px; align-items: center; }
     .wrap { display: grid; grid-template-columns: 2.1fr 1fr; gap: 18px; align-items: start; }
@@ -88,7 +88,7 @@
     .self-cal-link { background: #dbeafe; color: #1d4ed8; padding: 4px 9px; border-radius: 5px; text-decoration: none; font-size: 0.76rem; font-weight: bold; display: inline-block; }
     .self-cal-link:hover { background: #bfdbfe; }
     .val-banner { margin-top: 10px; padding: 7px 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; color: #b45309; font-size: 0.78rem; font-weight: bold; display: none; }
-    .foot-sign { text-align: right; margin-top: 10px; padding-right: 4px; font-size: 0.72rem; color: #94a3b8; opacity: 0.55; letter-spacing: 0.04em; user-select: none; }
+    .foot-sign { text-align: right; margin-top: 10px; font-size: 0.71rem; color: #94a3b8; opacity: 0.65; letter-spacing: 0.04em; user-select: none; }
   </style>
 </head>
 <body>
@@ -179,13 +179,13 @@
           </div>
           <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.76rem; font-family:monospace; background:#fff; line-height:1.4; margin-bottom:8px;"></textarea>
           <div>&#128229; <strong>.ics 行事曆附件</strong>：標準通用格式，隨信附檔寄出後，收件人點開即可一鍵匯入 <b>Google 日曆、Outlook 或 Apple 行事曆</b>（多場次會自動打包為單一檔案）。</div>
-          <div style="margin-top:4px;">&#9993; <strong>Email 通知卡片</strong>：可直接貼入 Gmail / Outlook 信件內文（自動隱藏冗長連結），收件人點擊按鈕即可直接加入 Google 日曆。</div>
+          <div style="margin-top:4px;">&#9993; <strong>Email 通知卡片</strong>：可直接貼入 Gmail / Outlook 信件內文（自動隱藏冗長連結），收件人點擊「＋ 加入 Google 日曆」即可新增行程。</div>
           <div style="margin-top:4px;">&#128172; <strong>LINE 群組公告</strong>：自動整理好活動名稱、日期星期、時間、地點與精簡短網址，貼進群組即可直接發送。</div>
         </div>
       </details>
+      <div class="foot-sign">TY labs &middot; 2026</div>
     </div>
   </div>
-  <div class="foot-sign">TY labs &middot; 2026</div>
 </div>
 <script>
 var TZ = 8 * 3600000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], sessions = [];
@@ -721,17 +721,19 @@ function buildEmailHtml() {
   var loc = document.getElementById('l').value.trim() || '詳見會議說明';
   var desc = document.getElementById('d').value.trim();
   var tz = isAllDay() ? '' : '（台北時間）';
-  var descHtml = desc ? ('<div style="margin-top:6px;font-size:13px;color:#334155;white-space:pre-wrap;">&#128221; 說明：' + escHtml(desc) + '</div>') : '';
+  var descHtml = desc ? ('<div style="margin-top:5px;font-size:13px;color:#475569;white-space:pre-wrap;">說明：' + escHtml(desc) + '</div>') : '';
+  var boxStyle = 'border:1px solid #e2e8f0;border-left:3px solid #64748b;padding:11px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;color:#1e293b;';
+  var linkStyle = 'display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 10px;border-radius:4px;text-decoration:none;font-weight:bold;font-size:12.5px;';
   if (sessions.length === 1) {
     var u = gcalLink(0), tStr = fmtTime(sessions[0].s, sessions[0].e);
-    return '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:6px;border:1px solid #e2e8f0;border-left-width:4px;border-left-color:#7c3aed;"><b>&#128197; '+escHtml(title)+'</b><br><small style="color:#475569;">&#128205; 地點：'+escHtml(loc)+'</small><br><span style="font-size:13.5px;">&#128338; 時間：'+tStr+tz+'</span>'+descHtml+'<div style="margin-top:10px;"><a href="'+u+'" target="_blank" style="background:#2563eb;color:#fff;padding:6px 13px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;font-size:13px;">&#128073; 點此直接加入 Google 日曆</a></div></div>';
+    return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b><br><span style="font-size:13px;color:#475569;">&#128205; 地點：'+escHtml(loc)+'</span><br><span style="font-size:13px;color:#334155;">&#128338; 時間：'+tStr+tz+'</span>'+descHtml+'<div style="margin-top:8px;"><a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></div></div>';
   } else {
     var lh = '';
     for (var i = 0; i < sessions.length; i++) {
       var u = gcalLink(i), tStr = fmtTime(sessions[i].s, sessions[i].e);
-      lh += '<li style="margin-bottom:5px;font-size:13px;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+'）— <a href="'+u+'" target="_blank" style="color:#2563eb;font-weight:bold;">＋ 加入 Google 日曆</a></li>';
+      lh += '<li style="margin-bottom:5px;font-size:13px;color:#334155;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+'）&nbsp;<a href="'+u+'" target="_blank" style="'+linkStyle+'">＋ 加入 Google 日曆</a></li>';
     }
-    return '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:6px;border:1px solid #e2e8f0;border-left-width:4px;border-left-color:#7c3aed;"><b>&#128197; '+escHtml(title)+'</b><br><small style="color:#475569;">&#128205; 地點：'+escHtml(loc)+'</small>'+descHtml+'<ul style="padding-left:18px;margin:8px 0 2px;">'+lh+'</ul></div>';
+    return '<div style="'+boxStyle+'"><b style="font-size:14.5px;">&#128197; '+escHtml(title)+'</b><br><span style="font-size:13px;color:#475569;">&#128205; 地點：'+escHtml(loc)+'</span>'+descHtml+'<ul style="padding-left:18px;margin:8px 0 2px;">'+lh+'</ul></div>';
   }
 }
 function buildLinePreviewHtml() {
