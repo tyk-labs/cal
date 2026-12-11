@@ -40,7 +40,7 @@
       }
       function jump(raw) {
         var p = raw.split('\x1f'), t = p[0], dates = '';
-        if (t.charAt(0) === 'd') {
+        if (t.charAt(0) === '~') {
           var a = t.slice(1).split('.');
           dates = zDay(parseInt(a[0], 36)) + '/' + zDay(parseInt(a[0], 36) + parseInt(a[1], 36));
         } else {
@@ -916,7 +916,7 @@ function buildTimeCode(sess) {
   if (isAllDay()) {
     var sDays = Math.round((Date.UTC(+sess.s.slice(0,4), +sess.s.slice(5,7)-1, +sess.s.slice(8,10)) - Date.UTC(2026, 0, 1)) / 86400000);
     var spanDays = Math.max(1, Math.round((Date.UTC(+sess.e.slice(0,4), +sess.e.slice(5,7)-1, +sess.e.slice(8,10)) - Date.UTC(+sess.s.slice(0,4), +sess.s.slice(5,7)-1, +sess.s.slice(8,10))) / 86400000) + 1);
-    return 'd' + sDays.toString(36) + '.' + spanDays.toString(36);
+    return '~' + sDays.toString(36) + '.' + spanDays.toString(36);
   }
   var sMs = zoneToMs(sess.s), eMs = zoneToMs(sess.e);
   var sMin = Math.round((sMs - EPOCH_TAIPEI) / 60000);
@@ -1093,7 +1093,7 @@ async function copyShort() {
 async function copyEmail() {
   if (!validateForm().ok) return;
   saveMem();
-  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : ('（' + getTzInfo().note) + '）';
+  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : ('（' + getTzInfo().note + '）');
   var html = buildEmailHtml(), plain = '';
   if (sessions.length === 1) {
     plain = '【'+title+'】'+(loc?'\n地點：'+loc:'')+'\n時間：'+fmtTime(sessions[0].s, sessions[0].e)+tz+(desc?'\n說明：'+desc:'')+'\n加入 Google 日曆：'+gcalLink(0);
