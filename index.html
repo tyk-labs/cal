@@ -129,7 +129,7 @@
           <span>&#10024; 智慧貼上自動填表 <span class="smart-hint">（貼上 Line 對話或輸入一句話，按 <b>Enter</b> 立即辨識填入）</span></span>
         </div>
         <div class="smart-row">
-          <textarea id="smartInput" rows="1" placeholder="例如：下週三上午10點半 到 12點 在 2樓會議室12 專案審查會議（按 Enter 生成）" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smartParse(false);}" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.86rem; background:#fff; resize:vertical;"></textarea>
+          <textarea id="smartInput" rows="1" placeholder="例如：下週三上午10點半到12點在2樓會議室12專案審查會議（按 Enter 生成）" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smartParse(false);}" onpaste="setTimeout(function(){smartParse(true);}, 30)" style="font-size:0.86rem; background:#fff; resize:vertical;"></textarea>
           <button type="button" class="btn-sm" style="background:#2563eb; color:#fff; padding:0 11px; font-size:0.78rem;" onclick="smartParse(false)">辨識</button>
         </div>
         <div id="smartStatus" class="smart-status"></div>
@@ -337,7 +337,7 @@ function renderChips() {
       lc.style.display = 'flex';
       lc.innerHTML = mem.locs.map(function(item, idx) {
         return buildPillHtml('loc', item, idx, '＋ ' + item.v, 'data-val="' + escHtml(item.v) + '" onclick="appendLoc(this.dataset.val)"');
-      }).join('') + '<span style="font-size:0.74rem; color:#94a3b8;">（可重複點擊組合，並直接接續輸入編號）</span>';
+      }).join('');
     } else { lc.style.display = 'none'; }
   }
 
@@ -349,7 +349,7 @@ function renderChips() {
         var oneLine = item.v.replace(/\s+/g, ' ');
         var shortTxt = oneLine.length > 14 ? (oneLine.slice(0, 14) + '…') : oneLine;
         return buildPillHtml('desc', item, idx, '＋ ' + shortTxt, 'data-val="' + escHtml(item.v) + '" onclick="appendDesc(this.dataset.val)"');
-      }).join('') + '<span style="font-size:0.74rem; color:#94a3b8;">（點擊可分段累加）</span>';
+      }).join('');
     } else { dc.style.display = 'none'; }
   }
 }
@@ -814,7 +814,7 @@ function buildLinePreviewHtml() {
   var desc = document.getElementById('d').value.trim();
   var tz = isAllDay() ? '' : '（台北時間）';
   var mockBase = (location.protocol === 'file:') ? 'https://calendar.google.com/...' : (location.origin + location.pathname + '?g=...');
-  var lines = ['📅 【' + escHtml(title) + '】'];
+  var lines = ['📅 ' + escHtml(title)];
   if (loc) lines.push('📍 地點：' + escHtml(loc));
   if (sessions.length === 1) {
     lines.push('🕒 時間：' + fmtTime(sessions[0].s, sessions[0].e) + tz);
@@ -917,7 +917,7 @@ async function copyLineMsg() {
   var loc = document.getElementById('l').value.trim();
   var desc = document.getElementById('d').value.trim();
   var tz = isAllDay() ? '' : '（台北時間）';
-  var out = ['📅 【' + title + '】'];
+  var out = ['📅 ' + title];
   if (loc) out.push('📍 地點：' + loc);
   if (sessions.length === 1) {
     out.push('🕒 時間：' + fmtTime(sessions[0].s, sessions[0].e) + tz);
