@@ -24,11 +24,11 @@
     })();
   </script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 14px 20px; margin: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 14px 20px 24px; margin: 0; }
     #fastJumpMsg { display: none; text-align: center; padding-top: 25vh; font-size: 1.1rem; color: #475569; }
     html.is-redirecting #mainApp { display: none; }
     html.is-redirecting #fastJumpMsg { display: block; }
-    .top-bar, .wrap { max-width: 1440px; margin: 0 auto; }
+    .top-bar, .wrap, .foot-sign { max-width: 1440px; margin: 0 auto; }
     .top-bar { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .top-actions { display: flex; gap: 8px; align-items: center; }
     .wrap { display: grid; grid-template-columns: 2.1fr 1fr; gap: 18px; align-items: start; }
@@ -38,17 +38,23 @@
     h2 { font-size: 1.02rem; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
     label { display: block; font-size: 0.83rem; font-weight: bold; margin: 9px 0 3px; color: #334155; }
     input[type="text"], input[type="datetime-local"], input[type="date"], select, textarea { width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 0.92rem; font-family: inherit; }
-    .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 11px 13px; border-radius: 8px; margin-bottom: 8px; }
+    .sess-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 11px 13px; border-radius: 8px; margin-bottom: 8px; transition: border-color 0.15s; }
+    .sess-box.has-err { border-color: #fca5a5; background: #fef2f2; }
+    .sess-err { color: #dc2626; font-size: 0.76rem; font-weight: bold; }
+    .wd-badge { display: inline-block; font-size: 0.75rem; font-weight: 500; color: #64748b; margin-left: 4px; }
     .row2 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 10px; }
     @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
     .action-group { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .btn { padding: 10px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.88rem; width: 100%; }
-    .btn-green { background: #059669; color: #fff; } .btn-green:hover { background: #047857; }
-    .btn-blue { background: #2563eb; color: #fff; } .btn-blue:hover { background: #1d4ed8; }
-    .btn-purple { background: #7c3aed; color: #fff; } .btn-purple:hover { background: #6d28d9; }
-    .guide-details { margin-top: 9px; font-size: 0.79rem; color: #64748b; }
+    .btn { padding: 10px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.88rem; width: 100%; transition: opacity 0.15s, background 0.15s; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-green { background: #059669; color: #fff; } .btn-green:hover:not(:disabled) { background: #047857; }
+    .btn-blue { background: #2563eb; color: #fff; } .btn-blue:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-purple { background: #7c3aed; color: #fff; } .btn-purple:hover:not(:disabled) { background: #6d28d9; }
+    .btn-outline { background: #fff; color: #1d4ed8; border: 1px solid #93c5fd; padding: 8px 12px; font-size: 0.83rem; }
+    .btn-outline:hover:not(:disabled) { background: #eff6ff; }
+    .guide-details { margin-top: 12px; font-size: 0.79rem; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 9px; }
     .guide-details summary { cursor: pointer; color: #475569; font-weight: 600; }
-    .guide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 11px; margin-top: 5px; line-height: 1.5; }
+    .guide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 11px; margin-top: 6px; line-height: 1.55; }
     .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 5px; align-items: center; }
     .chip-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
     @media (max-width: 600px) { .quick-bar { flex-wrap: wrap; } }
@@ -67,13 +73,22 @@
     .top-btn:hover { background: #f8fafc; }
     .allday-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; font-weight: bold; color: #334155; margin: 0; cursor: pointer; }
     .allday-label input { width: 14px; height: 14px; }
-    .url-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; margin-top: 10px; }
-    .url-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 0.8rem; font-weight: bold; color: #475569; }
     .smart-box { margin-bottom: 14px; padding: 10px 12px; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1px dashed #93c5fd; border-radius: 8px; }
     .smart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.85rem; font-weight: bold; color: #1e40af; gap: 8px; }
     .smart-hint { font-size: 0.75rem; font-weight: normal; color: #475569; }
     .smart-row { display: flex; gap: 6px; align-items: stretch; }
     .smart-status { font-size: 0.76rem; color: #047857; font-weight: 600; margin-top: 5px; display: none; }
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 8px; margin-bottom: 12px; }
+    .mode-tab { border: none; background: transparent; padding: 8px 10px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; color: #475569; cursor: pointer; transition: all 0.15s; }
+    .mode-tab.active { background: #fff; color: #1e293b; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .preview-label { font-size: 0.76rem; font-weight: bold; color: #64748b; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+    .line-bubble { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 11px 13px; font-size: 0.84rem; line-height: 1.55; color: #064e3b; white-space: pre-wrap; word-break: break-all; }
+    .line-url-mock { color: #2563eb; text-decoration: underline; font-size: 0.78rem; }
+    .self-cal-bar { margin-top: 9px; padding-top: 8px; border-top: 1px dashed #cbd5e1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .self-cal-link { background: #dbeafe; color: #1d4ed8; padding: 4px 9px; border-radius: 5px; text-decoration: none; font-size: 0.76rem; font-weight: bold; display: inline-block; }
+    .self-cal-link:hover { background: #bfdbfe; }
+    .val-banner { margin-top: 10px; padding: 7px 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; color: #b45309; font-size: 0.78rem; font-weight: bold; display: none; }
+    .foot-sign { text-align: right; margin-top: 10px; padding-right: 4px; font-size: 0.72rem; color: #94a3b8; opacity: 0.55; letter-spacing: 0.04em; user-select: none; }
   </style>
 </head>
 <body>
@@ -129,35 +144,52 @@
       </h2>
       <div id="sessList"></div>
     </div>
+
     <div class="card">
-      <h2>3. 即時預覽與產出</h2>
-      <div id="preview" style="background:#f8fafc; padding:11px 12px; border-left:4px solid #2563eb; border-radius:6px;"></div>
-      <div class="url-box">
-        <div class="url-box-head">
-          <span>&#128203; Google 日曆完整直連網址</span>
-          <button type="button" class="btn-sm" style="background:#fff; border:1px solid #cbd5e1;" onclick="copyText('fullUrl')">複製完整網址</button>
-        </div>
-        <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.78rem; font-family:monospace; background:#fff; line-height:1.4;"></textarea>
+      <h2>3. 預覽與分享</h2>
+      <div class="mode-tabs">
+        <button type="button" id="tabEmail" class="mode-tab active" onclick="setShareMode('email')">&#9993; 寄 Email 通知</button>
+        <button type="button" id="tabLine" class="mode-tab" onclick="setShareMode('line')">&#128172; 傳到 LINE 群組</button>
       </div>
-      <div class="action-group">
-        <button type="button" class="btn btn-green" onclick="makeICS()">&#128229; 下載 .ics 檔（寄信附件用，支援各大行事曆）</button>
-        <button type="button" id="shortUrlBtn" class="btn btn-blue" onclick="copyShort()">&#128279; 複製壓縮短網址（Line / Chat 群組適用）</button>
-        <button type="button" class="btn btn-purple" onclick="copyEmail()">&#9993; 複製 Email 通知卡片（隱藏網址，直連 GCal）</button>
+
+      <div class="preview-label">
+        <span id="previewCaption">&#128065; 收件人在 Email 看到的通知卡片預覽：</span>
       </div>
+      <div id="preview"></div>
+      <div id="selfCalBar" class="self-cal-bar"></div>
+
+      <div id="valBanner" class="val-banner"></div>
+
+      <div id="panelEmail" class="action-group">
+        <button type="button" id="btnEmailCard" class="btn btn-purple" onclick="copyEmail()">&#9993; 複製 Email 通知卡片（貼上信件內文）</button>
+        <button type="button" id="btnEmailIcs" class="btn btn-green" onclick="makeICS()">&#128229; 下載 .ics 檔（寄信附件用，支援各大行事曆）</button>
+      </div>
+
+      <div id="panelLine" class="action-group" style="display:none;">
+        <button type="button" id="btnLineMsg" class="btn btn-green" onclick="copyLineMsg()">&#128203; 複製完整群組公告（含時間、地點與短網址）</button>
+        <button type="button" id="btnLineShort" class="btn btn-outline" onclick="copyShort()">&#128279; 僅複製壓縮短網址</button>
+      </div>
+
       <details class="guide-details">
-        <summary>&#128161; 不確定該選哪一種？點我看分享方式說明</summary>
+        <summary>&#9881;&#65039; 更多選項 / 完整直連網址與使用說明</summary>
         <div class="guide-box">
-          <div>&#128994; <strong>下載 .ics 檔</strong>：適合加到 <b>Email 郵件附件</b>寄出，收件人點開附件就能一鍵整合進 Gmail、Outlook 或 Apple 行事曆（多場次會自動打包成同一個附件）。</div>
-          <div style="margin-top:4px;">&#128309; <strong>壓縮短網址</strong>：適合貼在 <b>Line / Chat 群組</b>，網址較原生連結精簡、不佔版面，點開直接跳轉 Google 日曆（多場次時會依序列出各場獨立連結）。</div>
-          <div style="margin-top:4px;">&#128995; <strong>Email 通知卡片</strong>：複製後直接到 <b>信件內文貼上 (Ctrl+V)</b>，會產生帶有「加入 Google 日曆」按鈕的漂亮摘要卡片。</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-weight:bold; color:#475569;">
+            <span>Google 日曆完整直連網址</span>
+            <button type="button" id="btnCopyFull" class="btn-sm" style="background:#fff; border:1px solid #cbd5e1;" onclick="copyText('fullUrl')">複製完整網址</button>
+          </div>
+          <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.76rem; font-family:monospace; background:#fff; line-height:1.4; margin-bottom:8px;"></textarea>
+          <div>&#128229; <strong>.ics 行事曆附件</strong>：標準通用格式，隨信附檔寄出後，收件人點開即可一鍵匯入 <b>Google 日曆、Outlook 或 Apple 行事曆</b>（多場次會自動打包為單一檔案）。</div>
+          <div style="margin-top:4px;">&#9993; <strong>Email 通知卡片</strong>：可直接貼入 Gmail / Outlook 信件內文（自動隱藏冗長連結），收件人點擊按鈕即可直接加入 Google 日曆。</div>
+          <div style="margin-top:4px;">&#128172; <strong>LINE 群組公告</strong>：自動整理好活動名稱、日期星期、時間、地點與精簡短網址，貼進群組即可直接發送。</div>
         </div>
       </details>
     </div>
   </div>
+  <div class="foot-sign">TY labs &middot; 2026</div>
 </div>
 <script>
 var TZ = 8 * 3600000, WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'], sessions = [];
-var STORE_KEY = 'teamcal_mem_v4';
+var STORE_KEY = 'teamcal_mem_v4', shareMode = 'email', invalidDateMsg = '';
 
 function normList(arr) {
   return (arr || []).map(function(x) { return typeof x === 'string' ? { v: x, p: false } : x; });
@@ -172,18 +204,19 @@ function loadMem() {
     var raw = JSON.parse(localStorage.getItem(STORE_KEY));
     if (!raw) {
       var prev = JSON.parse(localStorage.getItem('teamcal_mem_v3')) || JSON.parse(localStorage.getItem('teamcal_mem_v2'));
-      if (prev) raw = { titles: normList(prev.titles), locs: normList(prev.locs), descs: [], times: [], alarm: (prev.last && prev.last.a) || '10', last: prev.last };
+      if (prev) raw = { titles: normList(prev.titles), locs: normList(prev.locs), descs: [], times: [], alarm: (prev.last && prev.last.a) || '10', mode: 'email', last: prev.last };
     }
-    if (!raw) return { titles: [], locs: [], descs: [], times: [], alarm: '10', last: null };
+    if (!raw) return { titles: [], locs: [], descs: [], times: [], alarm: '10', mode: 'email', last: null };
     return {
       titles: normList(raw.titles),
       locs: normList(raw.locs),
       descs: normList(raw.descs),
       times: normList(raw.times),
       alarm: raw.alarm || '10',
+      mode: raw.mode || 'email',
       last: raw.last || null
     };
-  } catch (e) { return { titles: [], locs: [], descs: [], times: [], alarm: '10', last: null }; }
+  } catch (e) { return { titles: [], locs: [], descs: [], times: [], alarm: '10', mode: 'email', last: null }; }
 }
 function upsertItem(list, val, max) {
   var existing = list.find(function(x) { return x.v === val; });
@@ -210,10 +243,25 @@ function saveMem() {
       }
     }
     mem.alarm = a;
+    mem.mode = shareMode;
     mem.last = { t: t, l: l, d: d, a: a, ad: ad, durMs: durMs };
     localStorage.setItem(STORE_KEY, JSON.stringify(mem));
     renderChips(); renderSess();
   } catch (e) {}
+}
+function setShareMode(mode) {
+  shareMode = mode === 'line' ? 'line' : 'email';
+  document.getElementById('tabEmail').classList.toggle('active', shareMode === 'email');
+  document.getElementById('tabLine').classList.toggle('active', shareMode === 'line');
+  document.getElementById('panelEmail').style.display = shareMode === 'email' ? 'flex' : 'none';
+  document.getElementById('panelLine').style.display = shareMode === 'line' ? 'flex' : 'none';
+  document.getElementById('previewCaption').textContent = shareMode === 'email' ? '👁️ 收件人在 Email 看到的通知卡片預覽：' : '👁️ 收件人在 LINE 看到的訊息預覽：';
+  try {
+    var mem = loadMem();
+    mem.mode = shareMode;
+    localStorage.setItem(STORE_KEY, JSON.stringify(mem));
+  } catch (e) {}
+  updateUI();
 }
 function togglePin(type, idx) {
   try {
@@ -305,6 +353,7 @@ function setStartTimeChip(i, tm) {
 function restoreLast() {
   var mem = loadMem();
   if (!mem.last) return;
+  invalidDateMsg = '';
   document.getElementById('t').value = mem.last.t || '';
   document.getElementById('l').value = mem.last.l || '';
   document.getElementById('d').value = mem.last.d || '';
@@ -325,13 +374,20 @@ function zhNum(s) {
   }
   return m[s] !== undefined ? m[s] : NaN;
 }
+function makeValidUtcDate(y, m, d) {
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  var dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== (m - 1) || dt.getUTCDate() !== d) return null;
+  return dt;
+}
 function smartParse(isAuto) {
   var raw = document.getElementById('smartInput').value.trim();
   var stEl = document.getElementById('smartStatus');
   if (!raw) {
-    if (!isAuto && stEl) { stEl.style.display = 'block'; stEl.style.color = '#dc2626'; stEl.textContent = '請先輸入或貼上包含時間或會議內容的文字！'; }
+    if (!isAuto && stEl) { stEl.style.display = 'block'; stEl.style.color = '#64748b'; stEl.textContent = '請先輸入或貼上一段包含時間或會議內容的文字'; }
     return;
   }
+  invalidDateMsg = '';
   var lines = raw.split(/\r?\n/).map(function(x) { return x.trim(); }).filter(Boolean);
   var work = lines[0].replace(/：/g, ':').replace(/～|—|–/g, '-');
   var extraNotes = lines.slice(1).join('\n');
@@ -344,29 +400,39 @@ function smartParse(isAuto) {
 
   function resolveDateToken(str, refDate) {
     var mFull = str.match(/^(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?$/);
-    if (mFull) return new Date(Date.UTC(+mFull[1], +mFull[2] - 1, +mFull[3]));
+    if (mFull) {
+      var dtF = makeValidUtcDate(+mFull[1], +mFull[2], +mFull[3]);
+      if (!dtF) return { invalid: mFull[1] + '/' + mFull[2] + '/' + mFull[3] };
+      return { dt: dtF };
+    }
     var mShort = str.match(/^(\d{1,2})[\/月](\d{1,2})日?$/);
     if (mShort) {
+      var mm = +mShort[1], dd = +mShort[2];
       var yy = refDate ? refDate.getUTCFullYear() : baseY;
-      var cand = new Date(Date.UTC(yy, +mShort[1] - 1, +mShort[2]));
-      if (!refDate && cand.getTime() < Date.UTC(baseY, baseM - 1, baseD) - 86400000) cand = new Date(Date.UTC(yy + 1, +mShort[1] - 1, +mShort[2]));
-      return cand;
+      var cand = makeValidUtcDate(yy, mm, dd);
+      if (!cand) return { invalid: mm + '月' + dd + '日' };
+      if (!refDate && cand.getTime() < Date.UTC(baseY, baseM - 1, baseD) - 86400000) {
+        var nextCand = makeValidUtcDate(yy + 1, mm, dd);
+        if (!nextCand) return { invalid: mm + '月' + dd + '日' };
+        cand = nextCand;
+      }
+      return { dt: cand };
     }
     var mRel = str.match(/^(今天|今日|明天|明日|後天|大後天)$/);
-    if (mRel) return new Date(Date.UTC(baseY, baseM - 1, baseD + addMap[mRel[1]]));
+    if (mRel) return { dt: new Date(Date.UTC(baseY, baseM - 1, baseD + addMap[mRel[1]])) };
     var mWk = str.match(/^(這週|本週|本周|這星期|本星期|下下週|下下周|下下星期|下週|下周|下星期|週|星期)?([一二三四五六日天])$/);
     if (mWk) {
       var tw = wMap[mWk[2]], pre = mWk[1] || '';
       if (refDate) {
         var rw = refDate.getUTCDay() || 7;
         var df = tw - rw; if (df < 0) df += 7;
-        return new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate() + df));
+        return { dt: new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth(), refDate.getUTCDate() + df)) };
       }
       var wkOff = 0;
       if (pre.indexOf('下下') === 0) wkOff = 2;
       else if (pre.indexOf('下') === 0) wkOff = 1;
       else if (pre === '週' || pre === '星期') { if (tw < curW) wkOff = 1; }
-      return new Date(Date.UTC(baseY, baseM - 1, baseD + (tw - curW) + wkOff * 7));
+      return { dt: new Date(Date.UTC(baseY, baseM - 1, baseD + (tw - curW) + wkOff * 7)) };
     }
     return null;
   }
@@ -388,22 +454,33 @@ function smartParse(isAuto) {
 
   var startDt = new Date(Date.UTC(baseY, baseM - 1, baseD)), endDt = null, dateFound = false, isMultiDay = false;
   if (mDateRange) {
-    var d1 = resolveDateToken(mDateRange[1], null);
-    var d2 = d1 && resolveDateToken(mDateRange[2], d1);
-    if (d1 && d2 && d2.getTime() >= d1.getTime()) {
-      startDt = d1; endDt = d2; dateFound = true; isMultiDay = d2.getTime() > d1.getTime();
+    var r1 = resolveDateToken(mDateRange[1], null);
+    var r2 = (r1 && !r1.invalid) ? resolveDateToken(mDateRange[2], r1.dt) : null;
+    if (r1 && r1.invalid) {
+      invalidDateMsg = '日期無效（' + r1.invalid + ' 不存在）';
+      work = work.replace(mDateRange[0], ' ');
+    } else if (r2 && r2.invalid) {
+      invalidDateMsg = '結束日期無效（' + r2.invalid + ' 不存在）';
+      work = work.replace(mDateRange[0], ' ');
+    } else if (r1 && r2) {
+      startDt = r1.dt; endDt = r2.dt; dateFound = true; isMultiDay = r2.dt.getTime() > r1.dt.getTime();
       work = work.replace(mDateRange[0], ' ');
     }
   }
-  if (!dateFound) {
+  if (!dateFound && !invalidDateMsg) {
     var mSingleDate = work.match(new RegExp(dToken));
     if (mSingleDate) {
-      var d1 = resolveDateToken(mSingleDate[0], null);
-      if (d1) { startDt = d1; dateFound = true; work = work.replace(mSingleDate[0], ' '); }
+      var r1 = resolveDateToken(mSingleDate[0], null);
+      if (r1 && r1.invalid) {
+        invalidDateMsg = '日期無效（' + r1.invalid + ' 不存在）';
+        work = work.replace(mSingleDate[0], ' ');
+      } else if (r1) {
+        startDt = r1.dt; dateFound = true; work = work.replace(mSingleDate[0], ' ');
+      }
     }
   }
 
-  var sh = 9, sm = 0, durMin = 60, timeFound = false;
+  var sh = 9, sm = 0, eh = -1, em = 0, durMin = 60, timeFound = false;
   function parseClockToken(mer, hStr, mStr) {
     var h = zhNum(hStr);
     if (isNaN(h) || h > 24) return null;
@@ -426,10 +503,7 @@ function smartParse(isAuto) {
     var t1 = parseClockToken(mRange[1], mRange[2], mRange[3]);
     var t2 = parseClockToken(mRange[4] || mRange[1], mRange[5], mRange[6]);
     if (t1 && t2) {
-      if (!mRange[4] && t1.h >= 12 && t2.h < 12 && (t2.h + 12) > t1.h) t2.h += 12;
-      sh = t1.h; sm = t1.m;
-      var diffMin = (t2.h * 60 + t2.m) - (t1.h * 60 + t1.m);
-      durMin = diffMin > 0 ? diffMin : 60;
+      sh = t1.h; sm = t1.m; eh = t2.h; em = t2.m;
       timeFound = true;
       work = work.replace(mRange[0], ' ');
     }
@@ -448,11 +522,13 @@ function smartParse(isAuto) {
   var mDur = work.match(/(?:預計|約|為期|共)?\s*(\d+(?:\.\d+)?|[一二兩三四五六七八半])\s*(個?小時|hr|hrs|分鐘|分)/i);
   if (mDur) {
     var val = mDur[1] === '半' ? 0.5 : (isNaN(+mDur[1]) ? zhNum(mDur[1]) : +mDur[1]);
-    if (!isNaN(val) && val > 0) durMin = mDur[2].indexOf('分') !== -1 ? Math.round(val) : Math.round(val * 60);
+    if (!isNaN(val) && val > 0) {
+      durMin = mDur[2].indexOf('分') !== -1 ? Math.round(val) : Math.round(val * 60);
+      eh = -1;
+    }
     work = work.replace(mDur[0], ' ');
   }
 
-  // 4. 地點辨識（優先抓網址、標籤、直接出現的 Google Meet / Zoom / Teams / 線上會議，再到「在/於...」）
   var loc = '';
   var mUrl = work.match(/https?:\/\/[^\s，,。；;）)]+/i);
   var mLocLabel = !mUrl && work.match(/地點\s*:\s*([^\n\r，,。；;]+)/);
@@ -498,19 +574,28 @@ function smartParse(isAuto) {
     document.getElementById('allDay').checked = false;
     var startStr = sDateStr + 'T' + String(sh).padStart(2,'0') + ':' + String(sm).padStart(2,'0');
     sessions[0].s = startStr;
-    sessions[0].e = msToTaipei(taipeiToMs(startStr) + durMin * 60000);
+    if (eh >= 0) {
+      sessions[0].e = eDateStr + 'T' + String(eh).padStart(2,'0') + ':' + String(em).padStart(2,'0');
+    } else {
+      sessions[0].e = msToTaipei(taipeiToMs(startStr) + durMin * 60000);
+    }
     renderSess();
   }
   updateUI();
 
   if (stEl) {
     stEl.style.display = 'block';
-    stEl.style.color = '#047857';
-    var parts = [];
-    if (autoAllDay || dateFound || timeFound) parts.push(fmtTime(sessions[0].s, sessions[0].e));
-    if (loc) parts.push(loc);
-    if (title) parts.push(title);
-    stEl.textContent = parts.length ? ('✅ 已填入：' + parts.join(' ｜ ')) : '⚠️ 未偵測到明確日期時間，已將文字整理至名稱';
+    if (invalidDateMsg) {
+      stEl.style.color = '#dc2626';
+      stEl.textContent = '⚠️ ' + invalidDateMsg + '，請修正左側日期';
+    } else {
+      stEl.style.color = '#047857';
+      var parts = [];
+      if (autoAllDay || dateFound || timeFound) parts.push(fmtTime(sessions[0].s, sessions[0].e));
+      if (loc) parts.push(loc);
+      if (title) parts.push(title);
+      stEl.textContent = parts.length ? ('✅ 已填入：' + parts.join(' ｜ ')) : '⚠️ 未偵測到明確日期時間，已將文字整理至名稱';
+    }
   }
 }
 function isAllDay() { return document.getElementById('allDay').checked; }
@@ -529,6 +614,11 @@ function toDateCompact(str, addDays) {
 }
 function buildDates(sess) { return isAllDay() ? (toDateCompact(sess.s, 0) + '/' + toDateCompact(sess.e, 1)) : (toUtcZ(sess.s) + '/' + toUtcZ(sess.e)); }
 function getDay(dStr) { var p = dStr.split('-'); return '(' + WEEKDAYS[new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay()] + ')'; }
+function getDayLabel(dStr) {
+  if (!dStr || dStr.length < 10) return '';
+  var p = dStr.split('-');
+  return '· 週' + WEEKDAYS[new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay()];
+}
 function fmtTime(sStr, eStr) {
   var s = sStr.split('T'), e = eStr.split('T');
   if (isAllDay()) return s[0] === e[0] ? (s[0] + ' ' + getDay(s[0]) + '（全天）') : (s[0] + ' ' + getDay(s[0]) + ' ~ ' + e[0] + ' ' + getDay(e[0]) + '（全天）');
@@ -542,6 +632,7 @@ function addSess() { sessions.push(newSess(sessions[sessions.length-1].s)); rend
 function delSess(i) { sessions.splice(i, 1); renderSess(); updateUI(); }
 function syncStart(i, val, blur) {
   if (!val || (!blur && parseInt(val.split('-')[0], 10) < 1900)) return;
+  if (i === 0) invalidDateMsg = '';
   var ad = isAllDay(), oldS = taipeiToMs(sessions[i].s), dur = Math.max(3600000, taipeiToMs(sessions[i].e) - oldS);
   sessions[i].s = ad ? (val + 'T' + (sessions[i].s.split('T')[1] || '09:00')) : val;
   if (ad) {
@@ -554,11 +645,8 @@ function syncStart(i, val, blur) {
 }
 function syncEnd(i, val, blur) {
   if (!val || (!blur && parseInt(val.split('-')[0], 10) < 1900)) return;
-  var ad = isAllDay(), full = ad ? (val + 'T' + (sessions[i].e.split('T')[1] || '10:00')) : val;
-  if (ad) { sessions[i].e = val < sessions[i].s.split('T')[0] ? (sessions[i].s.split('T')[0] + 'T10:00') : full; }
-  else { sessions[i].e = taipeiToMs(full) <= taipeiToMs(sessions[i].s) ? msToTaipei(taipeiToMs(sessions[i].s) + 3600000) : full; }
-  var el = document.getElementById('end_' + i);
-  if (el) el.value = ad ? sessions[i].e.split('T')[0] : sessions[i].e;
+  var ad = isAllDay();
+  sessions[i].e = ad ? (val + 'T' + (sessions[i].e.split('T')[1] || '10:00')) : val;
   updateUI();
 }
 function addMin(i, m) {
@@ -569,10 +657,28 @@ function addMin(i, m) {
   updateUI();
 }
 function resetAll() {
+  invalidDateMsg = '';
   sessions = [newSess()]; document.getElementById('t').value = ''; document.getElementById('l').value = ''; document.getElementById('d').value = '';
   document.getElementById('smartInput').value = '';
   var stEl = document.getElementById('smartStatus'); if (stEl) stEl.style.display = 'none';
   document.getElementById('allDay').checked = false; renderSess(); updateUI();
+}
+function isSessValid(sess) {
+  if (isAllDay()) return sess.e.split('T')[0] >= sess.s.split('T')[0];
+  return taipeiToMs(sess.e) > taipeiToMs(sess.s);
+}
+function validateForm() {
+  var title = document.getElementById('t').value.trim();
+  var badSess = [];
+  for (var i = 0; i < sessions.length; i++) {
+    if (!isSessValid(sessions[i])) badSess.push(i + 1);
+  }
+  return {
+    ok: !!title && badSess.length === 0 && !invalidDateMsg,
+    noTitle: !title,
+    badSess: badSess,
+    invalidDateMsg: invalidDateMsg
+  };
 }
 function renderSess() {
   var html = '', ad = isAllDay(), tp = ad ? 'date' : 'datetime-local', opts = '<option value="">+自訂時數</option>';
@@ -584,15 +690,15 @@ function renderSess() {
       return buildPillHtml('time', item, idx, item.v, 'data-val="' + escHtml(item.v) + '" onclick="setStartTimeChip(' + i + ',this.dataset.val)"');
     }).join('') + '</div>') : '';
     var qb = ad ? '' : '<div class="quick-bar"><button type="button" class="btn-sm" onclick="addMin('+i+',30)">+30分</button><button type="button" class="btn-sm" onclick="addMin('+i+',60)">+1小時</button><button type="button" class="btn-sm" onclick="addMin('+i+',90)">+1.5小時</button><button type="button" class="btn-sm" onclick="addMin('+i+',120)">+2小時</button><select class="custom-hr-select" onchange="addMin('+i+',this.value);this.value=\'\';">'+opts+'</select></div>';
-    html += '<div class="sess-box"><div style="display:flex;justify-content:space-between;font-weight:bold;color:#2563eb;margin-bottom:6px;font-size:0.9rem;"><span>場次 #'+(i+1)+'</span>'+(sessions.length>1?'<button type="button" class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>':'')+'</div>'+
+    html += '<div id="sessBox_'+i+'" class="sess-box"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:#2563eb;margin-bottom:6px;font-size:0.9rem;"><span>場次 #'+(i+1)+' <span id="sessErr_'+i+'" class="sess-err" style="display:none;margin-left:6px;"></span></span>'+(sessions.length>1?'<button type="button" class="btn-sm" style="color:#dc2626;" onclick="delSess('+i+')">✕ 刪除</button>':'')+'</div>'+
       (sessions.length>1?'<input type="text" placeholder="子場次標題（選填）" value="'+escHtml(x.sub)+'" oninput="sessions['+i+'].sub=this.value;updateUI()" style="margin-bottom:6px;">':'')+
-      '<div class="row2"><div><label style="margin-top:0;">開始'+(ad?'日期':' (台北)')+'</label><input id="start_'+i+'" type="'+tp+'" value="'+sv+'" oninput="syncStart('+i+',this.value,false)" onblur="syncStart('+i+',this.value,true)">'+tb+'</div>'+
-      '<div><label style="margin-top:0;">結束'+(ad?'日期':' (台北)')+'</label><input id="end_'+i+'" type="'+tp+'" value="'+ev+'" min="'+sv+'" oninput="syncEnd('+i+',this.value,false)" onblur="syncEnd('+i+',this.value,true)">'+qb+'</div></div></div>';
+      '<div class="row2"><div><label style="margin-top:0;">開始'+(ad?'日期':' (台北)')+' <span id="startWd_'+i+'" class="wd-badge"></span></label><input id="start_'+i+'" type="'+tp+'" value="'+sv+'" oninput="syncStart('+i+',this.value,false)" onblur="syncStart('+i+',this.value,true)">'+tb+'</div>'+
+      '<div><label style="margin-top:0;">結束'+(ad?'日期':' (台北)')+' <span id="endWd_'+i+'" class="wd-badge"></span></label><input id="end_'+i+'" type="'+tp+'" value="'+ev+'" min="'+sv+'" oninput="syncEnd('+i+',this.value,false)" onblur="syncEnd('+i+',this.value,true)">'+qb+'</div></div></div>';
   }
   document.getElementById('sessList').innerHTML = html;
 }
 function getTitle(i) {
-  var b = document.getElementById('t').value.trim() || '未命名會議';
+  var b = document.getElementById('t').value.trim() || '（請填寫活動名稱）';
   return sessions.length === 1 ? b : (sessions[i].sub.trim() ? (b + ' - ' + sessions[i].sub.trim()) : (b + ' (場次' + (i+1) + ')'));
 }
 function gcalLink(i) {
@@ -610,19 +716,106 @@ async function shortLink(i) {
   for (var k = 0; k < bytes.length; k++) bin += String.fromCharCode(bytes[k]);
   return location.origin + location.pathname + '?g=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function buildEmailHtml() {
+  var title = document.getElementById('t').value.trim() || '（請填寫活動名稱）';
+  var loc = document.getElementById('l').value.trim() || '詳見會議說明';
+  var desc = document.getElementById('d').value.trim();
+  var tz = isAllDay() ? '' : '（台北時間）';
+  var descHtml = desc ? ('<div style="margin-top:6px;font-size:13px;color:#334155;white-space:pre-wrap;">&#128221; 說明：' + escHtml(desc) + '</div>') : '';
+  if (sessions.length === 1) {
+    var u = gcalLink(0), tStr = fmtTime(sessions[0].s, sessions[0].e);
+    return '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:6px;border:1px solid #e2e8f0;border-left-width:4px;border-left-color:#7c3aed;"><b>&#128197; '+escHtml(title)+'</b><br><small style="color:#475569;">&#128205; 地點：'+escHtml(loc)+'</small><br><span style="font-size:13.5px;">&#128338; 時間：'+tStr+tz+'</span>'+descHtml+'<div style="margin-top:10px;"><a href="'+u+'" target="_blank" style="background:#2563eb;color:#fff;padding:6px 13px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;font-size:13px;">&#128073; 點此直接加入 Google 日曆</a></div></div>';
+  } else {
+    var lh = '';
+    for (var i = 0; i < sessions.length; i++) {
+      var u = gcalLink(i), tStr = fmtTime(sessions[i].s, sessions[i].e);
+      lh += '<li style="margin-bottom:5px;font-size:13px;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+'）— <a href="'+u+'" target="_blank" style="color:#2563eb;font-weight:bold;">＋ 加入 Google 日曆</a></li>';
+    }
+    return '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:6px;border:1px solid #e2e8f0;border-left-width:4px;border-left-color:#7c3aed;"><b>&#128197; '+escHtml(title)+'</b><br><small style="color:#475569;">&#128205; 地點：'+escHtml(loc)+'</small>'+descHtml+'<ul style="padding-left:18px;margin:8px 0 2px;">'+lh+'</ul></div>';
+  }
+}
+function buildLinePreviewHtml() {
+  var title = document.getElementById('t').value.trim() || '（請填寫活動名稱）';
+  var loc = document.getElementById('l').value.trim();
+  var desc = document.getElementById('d').value.trim();
+  var tz = isAllDay() ? '' : '（台北時間）';
+  var mockBase = (location.protocol === 'file:') ? 'https://calendar.google.com/...' : (location.origin + location.pathname + '?g=...');
+  var lines = ['📅 【' + escHtml(title) + '】'];
+  if (loc) lines.push('📍 地點：' + escHtml(loc));
+  if (sessions.length === 1) {
+    lines.push('🕒 時間：' + fmtTime(sessions[0].s, sessions[0].e) + tz);
+    if (desc) lines.push('📝 說明：' + escHtml(desc));
+    lines.push('👉 加入日曆：<span class="line-url-mock">' + escHtml(mockBase) + '</span>');
+  } else {
+    if (desc) lines.push('📝 說明：' + escHtml(desc));
+    for (var i = 0; i < sessions.length; i++) {
+      lines.push('\n▸ ' + escHtml(getTitle(i)) + '\n   🕒 ' + fmtTime(sessions[i].s, sessions[i].e) + tz + '\n   👉 <span class="line-url-mock">' + escHtml(mockBase) + '</span>');
+    }
+  }
+  return '<div class="line-bubble">' + lines.join('\n') + '</div>';
+}
 function updateUI() {
-  var title = document.getElementById('t').value.trim() || '（未命名活動）', loc = document.getElementById('l').value.trim() || '未指定';
-  var pHtml = '<strong style="font-size:1.02rem;">' + escHtml(title) + '</strong><br><small style="color:#475569;">&#128205; ' + escHtml(loc) + '</small><hr style="margin:7px 0;border:0;border-top:1px solid #cbd5e1;">', urls = [];
+  var val = validateForm();
+
+  for (var i = 0; i < sessions.length; i++) {
+    var box = document.getElementById('sessBox_' + i);
+    var err = document.getElementById('sessErr_' + i);
+    var sWd = document.getElementById('startWd_' + i);
+    var eWd = document.getElementById('endWd_' + i);
+    var badTime = !isSessValid(sessions[i]);
+    var badDate = (i === 0 && !!invalidDateMsg);
+    var hasErr = badTime || badDate;
+
+    if (box) box.classList.toggle('has-err', hasErr);
+    if (err) {
+      if (badDate) {
+        err.style.display = 'inline';
+        err.textContent = '⚠️ ' + invalidDateMsg;
+      } else if (badTime) {
+        err.style.display = 'inline';
+        err.textContent = isAllDay() ? '⚠️ 結束日期不可早於開始日期' : '⚠️ 結束時間需晚於開始時間';
+      } else {
+        err.style.display = 'none';
+      }
+    }
+
+    if (sWd) sWd.textContent = getDayLabel(sessions[i].s.split('T')[0]);
+    if (eWd) eWd.textContent = getDayLabel(sessions[i].e.split('T')[0]);
+  }
+
+  var banner = document.getElementById('valBanner');
+  if (!val.ok) {
+    banner.style.display = 'block';
+    var msgs = [];
+    if (val.invalidDateMsg) msgs.push(val.invalidDateMsg);
+    if (val.noTitle) msgs.push('請填寫「活動 / 會議名稱」');
+    if (val.badSess.length) msgs.push('修正場次 #' + val.badSess.join(', #') + ' 的結束時間');
+    banner.textContent = '⚠️ ' + msgs.join('，並');
+  } else {
+    banner.style.display = 'none';
+  }
+
+  ['btnLineMsg', 'btnLineShort', 'btnEmailCard', 'btnEmailIcs', 'btnCopyFull'].forEach(function(id) {
+    var b = document.getElementById(id);
+    if (b) b.disabled = !val.ok;
+  });
+
+  document.getElementById('preview').innerHTML = shareMode === 'line' ? buildLinePreviewHtml() : buildEmailHtml();
+
+  var selfBar = document.getElementById('selfCalBar'), urls = [];
+  var selfHtml = '<span style="font-size:0.75rem;color:#64748b;font-weight:bold;">自用快速加入：</span>';
   for (var i = 0; i < sessions.length; i++) {
     var link = gcalLink(i);
     urls.push(sessions.length === 1 ? link : ('【' + getTitle(i) + '】\n' + link));
-    pHtml += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:0.85rem;"><span><b>' + escHtml(getTitle(i)) + '</b><br><small style="color:#64748b;">' + fmtTime(sessions[i].s, sessions[i].e) + '</small></span><a href="' + link + '" target="_blank" style="background:#dbeafe;color:#1d4ed8;padding:4px 9px;border-radius:5px;text-decoration:none;font-weight:bold;">＋ 加入GCal</a></div>';
+    var btnLabel = sessions.length === 1 ? '＋ 加入我的 Google 日曆' : ('＋ ' + escHtml(getTitle(i)));
+    selfHtml += '<a href="' + link + '" target="_blank" class="self-cal-link">' + btnLabel + '</a>';
   }
-  document.getElementById('preview').innerHTML = pHtml;
+  selfBar.innerHTML = selfHtml;
   document.getElementById('fullUrl').value = urls.join('\n\n');
-  document.getElementById('shortUrlBtn').textContent = sessions.length === 1 ? '\uD83D\uDD17 複製壓縮短網址（Line / Chat 群組適用）' : ('\uD83D\uDD17 複製各場次壓縮短網址（共 ' + sessions.length + ' 場，Line / Chat 群組適用）');
+  document.getElementById('btnLineShort').textContent = sessions.length === 1 ? '🔗 僅複製壓縮短網址' : ('🔗 僅複製各場次壓縮短網址（共 ' + sessions.length + ' 場）');
 }
 function makeICS() {
+  if (!validateForm().ok) return;
   saveMem();
   var now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z', alarm = +document.getElementById('a').value, ad = isAllDay();
   var lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TeamCal//TW//ZH'];
@@ -637,8 +830,36 @@ function makeICS() {
   a.download = sessions[0].s.split('T')[0].replace(/-/g, '') + '_' + (document.getElementById('t').value.trim() || '會議通知').replace(/[\\/:*?"<>|]/g, '_') + '.ics';
   a.click();
 }
-function copyText(id) { saveMem(); navigator.clipboard.writeText(document.getElementById(id).value); alert('已複製完整直連網址！'); }
+function copyText(id) {
+  if (!validateForm().ok) return;
+  saveMem();
+  navigator.clipboard.writeText(document.getElementById(id).value);
+  alert('已複製完整直連網址！');
+}
+async function copyLineMsg() {
+  if (!validateForm().ok) return;
+  saveMem();
+  var title = document.getElementById('t').value.trim();
+  var loc = document.getElementById('l').value.trim();
+  var desc = document.getElementById('d').value.trim();
+  var tz = isAllDay() ? '' : '（台北時間）';
+  var out = ['📅 【' + title + '】'];
+  if (loc) out.push('📍 地點：' + loc);
+  if (sessions.length === 1) {
+    out.push('🕒 時間：' + fmtTime(sessions[0].s, sessions[0].e) + tz);
+    if (desc) out.push('📝 說明：' + desc);
+    out.push('👉 加入日曆：' + await shortLink(0));
+  } else {
+    if (desc) out.push('📝 說明：' + desc);
+    for (var i = 0; i < sessions.length; i++) {
+      out.push('\n▸ ' + getTitle(i) + '\n   🕒 ' + fmtTime(sessions[i].s, sessions[i].e) + tz + '\n   👉 ' + await shortLink(i));
+    }
+  }
+  await navigator.clipboard.writeText(out.join('\n'));
+  alert('已複製完整 LINE 群組公告，可直接貼上發送！');
+}
 async function copyShort() {
+  if (!validateForm().ok) return;
   saveMem();
   var out = [];
   for (var i = 0; i < sessions.length; i++) out.push((sessions.length>1 ? '【'+getTitle(i)+'】\n' : '') + await shortLink(i));
@@ -646,21 +867,16 @@ async function copyShort() {
   alert('已複製壓縮短網址！');
 }
 async function copyEmail() {
+  if (!validateForm().ok) return;
   saveMem();
-  var title = document.getElementById('t').value.trim() || '會議通知', loc = document.getElementById('l').value.trim() || '詳見會議說明', tz = isAllDay() ? '' : '（台北時間）', html = '', plain = '';
+  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim() || '詳見會議說明', desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : '（台北時間）';
+  var html = buildEmailHtml(), plain = '';
   if (sessions.length === 1) {
-    var u = gcalLink(0), tStr = fmtTime(sessions[0].s, sessions[0].e);
-    html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>&#128197; '+escHtml(title)+'</b><br><small style="color:#475569;">&#128205; 地點：'+escHtml(loc)+'</small><br><span style="font-size:14px;">&#128338; 時間：'+tStr+tz+'</span><br><br><a href="'+u+'" style="background:#2563eb;color:#fff;padding:7px 14px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">&#128073; 點此直接加入 Google 日曆</a></div>';
-    plain = '【'+title+'】\n地點：'+loc+'\n時間：'+tStr+tz+'\n加入 Google 日曆：'+u;
+    plain = '【'+title+'】\n地點：'+loc+'\n時間：'+fmtTime(sessions[0].s, sessions[0].e)+tz+(desc?'\n說明：'+desc:'')+'\n加入 Google 日曆：'+gcalLink(0);
   } else {
-    var lh = '', lp = [];
-    for (var i = 0; i < sessions.length; i++) {
-      var u = gcalLink(i), tStr = fmtTime(sessions[i].s, sessions[i].e);
-      lh += '<li style="margin-bottom:5px;"><b>'+escHtml(getTitle(i))+'</b>（'+tStr+'）— <a href="'+u+'" style="color:#2563eb;font-weight:bold;">＋ 加入 Google 日曆</a></li>';
-      lp.push('- '+getTitle(i)+'（'+tStr+'）：'+u);
-    }
-    html = '<div style="border-left:4px solid #7c3aed;padding:12px 14px;background:#f8fafc;font-family:sans-serif;border-radius:4px;"><b>&#128197; '+escHtml(title)+'</b><br><small style="color:#475569;">&#128205; 地點：'+escHtml(loc)+'</small><ul style="padding-left:18px;margin:8px 0;">'+lh+'</ul></div>';
-    plain = '【'+title+'】\n地點：'+loc+'\n'+lp.join('\n');
+    var lp = [];
+    for (var i = 0; i < sessions.length; i++) lp.push('- '+getTitle(i)+'（'+fmtTime(sessions[i].s, sessions[i].e)+'）：'+gcalLink(i));
+    plain = '【'+title+'】\n地點：'+loc+(desc?'\n說明：'+desc:'')+'\n'+lp.join('\n');
   }
   await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html],{type:'text/html'}), 'text/plain': new Blob([plain],{type:'text/plain'})})]);
   alert('已複製 Email 通知卡片，請直接貼上信件內文！');
@@ -669,7 +885,8 @@ async function copyEmail() {
   var mem = loadMem();
   if (mem.alarm) document.getElementById('a').value = mem.alarm;
   sessions = [newSess()];
-  renderChips(); renderSess(); updateUI();
+  renderChips(); renderSess();
+  setShareMode(mem.mode || 'email');
 })();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "33fdda93960143d5a6318d0b7658806f"}'></script><!-- End Cloudflare Web Analytics -->
