@@ -137,6 +137,7 @@
     .self-cal-bar { margin-top: 9px; padding-top: 8px; border-top: 1px dashed #cbd5e1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .self-cal-link { background: #dbeafe; color: #1d4ed8; padding: 4px 9px; border-radius: 5px; text-decoration: none; font-size: 0.76rem; font-weight: bold; display: inline-block; }
     .self-cal-link:hover { background: #bfdbfe; }
+    .self-cal-link.disabled { background: #e2e8f0; color: #94a3b8; pointer-events: none; cursor: not-allowed; }
     .val-banner { margin-top: 10px; padding: 7px 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; color: #b45309; font-size: 0.78rem; font-weight: bold; display: none; }
     .foot-sign { text-align: right; margin-top: 10px; font-size: 0.71rem; color: #94a3b8; opacity: 0.65; letter-spacing: 0.04em; user-select: none; }
   </style>
@@ -514,7 +515,7 @@ function appendDesc(txt) {
 }
 function setStartTimeChip(i, tm) {
   if (!tm || isAllDay()) return;
-  var curDate = sessions[i].s.split('T')[0];
+  var curDate = (sessions[i].s && sessions[i].s.indexOf('T') !== -1) ? sessions[i].s.split('T')[0] : msToZone(Date.now()).split('T')[0];
   syncStart(i, curDate + 'T' + tm, true);
   var el = document.getElementById('start_' + i);
   if (el) el.value = sessions[i].s;
@@ -707,12 +708,15 @@ function smartParse(isAuto) {
     sh = merDefault[mMerOnly[1]]; sm = 0; timeFound = true;
   }
 
-  var mDur = timeSrc.match(/(?:預計|約|為期|共)?\s*(\d+(?:\.\d+)?|[一二兩三四五六七八半])\s*(個?小時|hr|hrs|分鐘|分)/i);
+  var timeSrcWithoutClock = timeSrc;
+  if (mRange) timeSrcWithoutClock = timeSrcWithoutClock.replace(mRange[0], ' ');
+  else if (mSingle) timeSrcWithoutClock = timeSrcWithoutClock.replace(mSingle[0], ' ');
+
+  var mDur = eh < 0 ? timeSrcWithoutClock.match(/(?:預計|約|為期|共)?\s*(\d+(?:\.\d+)?|[一二兩三四五六七八半])\s*(個?小時|hr|hrs|分鐘|分)/i) : null;
   if (mDur) {
     var val = mDur[1] === '半' ? 0.5 : (isNaN(+mDur[1]) ? zhNum(mDur[1]) : +mDur[1]);
     if (!isNaN(val) && val > 0) {
       durMin = mDur[2].indexOf('分') !== -1 ? Math.round(val) : Math.round(val * 60);
-      eh = -1;
     }
   }
 
@@ -806,50 +810,82 @@ function smartParse(isAuto) {
   }
 }
 function isAllDay() { return document.getElementById('allDay').checked; }
+function hasValidVal(str) {
+  if (!str) return false;
+  if (isAllDay()) return /^\d{4}-\d{2}-\d{2}/.test(str) && parseInt(str.slice(0, 4), 10) >= 1900;
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str) && parseInt(str.slice(0, 4), 10) >= 1900;
+}
 function toUtcZ(str) { return new Date(zoneToMs(str)).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'; }
 function toDateCompact(str, addDays) {
   var p = str.split('T')[0].split('-'), d = new Date(Date.UTC(+p[0], +p[1]-1, +p[2] + (addDays || 0)));
   return String(d.getUTCFullYear()).padStart(4,'0') + String(d.getUTCMonth()+1).padStart(2,'0') + String(d.getUTCDate()).padStart(2,'0');
 }
 function buildDates(sess) { return isAllDay() ? (toDateCompact(sess.s, 0) + '/' + toDateCompact(sess.e, 1)) : (toUtcZ(sess.s) + '/' + toUtcZ(sess.e)); }
-function getDay(dStr) { var p = dStr.split('-'); return '(' + WEEKDAYS[new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay()] + ')'; }
+function getDay(dStr) {
+  if (!dStr || dStr.length < 10) return '';
+  var p = dStr.split('-');
+  return '(' + WEEKDAYS[new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay()] + ')';
+}
 function getDayLabel(dStr) {
   if (!dStr || dStr.length < 10) return '';
   var p = dStr.split('-');
   return '· 週' + WEEKDAYS[new Date(Date.UTC(+p[0], +p[1]-1, +p[2])).getUTCDay()];
 }
 function fmtTime(sStr, eStr) {
+  if (!hasValidVal(sStr) || !hasValidVal(eStr)) return '（請填寫完整時段）';
   var s = sStr.split('T'), e = eStr.split('T');
   if (isAllDay()) return s[0] === e[0] ? (s[0] + ' ' + getDay(s[0]) + '（全天）') : (s[0] + ' ' + getDay(s[0]) + ' ~ ' + e[0] + ' ' + getDay(e[0]) + '（全天）');
   return s[0] === e[0] ? (s[0] + ' ' + getDay(s[0]) + ' ' + s[1] + ' ~ ' + e[1]) : (s[0] + ' ' + getDay(s[0]) + ' ' + s[1] + ' ~ ' + e[0] + ' ' + getDay(e[0]) + ' ' + e[1]);
 }
 function newSess(base) {
-  var st = base ? (zoneToMs(base) + 86400000) : (Math.ceil(Date.now() / 3600000) * 3600000);
+  var st = (base && hasValidVal(base)) ? (zoneToMs(base) + 86400000) : (Math.ceil(Date.now() / 3600000) * 3600000);
   return { s: msToZone(st), e: msToZone(st + 3600000), sub: '' };
 }
 function addSess() { sessions.push(newSess(sessions[sessions.length-1].s)); renderSess(); updateUI(); }
 function delSess(i) { sessions.splice(i, 1); renderSess(); updateUI(); }
 function syncStart(i, val, blur) {
-  if (!val || (!blur && parseInt(val.split('-')[0], 10) < 1900)) return;
   if (i === 0) invalidDateMsg = '';
-  var ad = isAllDay(), oldS = zoneToMs(sessions[i].s), dur = Math.max(3600000, zoneToMs(sessions[i].e) - oldS);
-  sessions[i].s = ad ? (val + 'T' + (sessions[i].s.split('T')[1] || '09:00')) : val;
-  if (ad) {
-    var days = Math.max(0, Math.round((zoneToMs(sessions[i].e.split('T')[0] + 'T00:00') - oldS) / 86400000));
-    sessions[i].e = msToZone(zoneToMs(val + 'T00:00') + days * 86400000).split('T')[0] + 'T' + (sessions[i].e.split('T')[1] || '10:00');
-  } else { sessions[i].e = msToZone(zoneToMs(sessions[i].s) + dur); }
+  var ad = isAllDay();
+  if (!val) {
+    sessions[i].s = '';
+    var elEmpty = document.getElementById('end_' + i);
+    if (elEmpty) elEmpty.min = '';
+    updateUI();
+    return;
+  }
+  if (!blur && parseInt(val.split('-')[0], 10) < 1900) return;
+  var hadBoth = hasValidVal(sessions[i].s) && hasValidVal(sessions[i].e);
+  var oldS = hadBoth ? zoneToMs(sessions[i].s) : 0;
+  var dur = hadBoth ? Math.max(3600000, zoneToMs(sessions[i].e) - oldS) : 3600000;
+  sessions[i].s = ad ? (val + 'T' + ((sessions[i].s && sessions[i].s.split('T')[1]) || '09:00')) : val;
+  if (hasValidVal(sessions[i].e)) {
+    if (ad) {
+      var days = hadBoth ? Math.max(0, Math.round((zoneToMs(sessions[i].e.split('T')[0] + 'T00:00') - oldS) / 86400000)) : 0;
+      sessions[i].e = msToZone(zoneToMs(val + 'T00:00') + days * 86400000).split('T')[0] + 'T' + (sessions[i].e.split('T')[1] || '10:00');
+    } else if (hadBoth) {
+      sessions[i].e = msToZone(zoneToMs(sessions[i].s) + dur);
+    }
+  }
   var el = document.getElementById('end_' + i);
-  if (el) { el.value = ad ? sessions[i].e.split('T')[0] : sessions[i].e; el.min = ad ? sessions[i].s.split('T')[0] : sessions[i].s; }
+  if (el) {
+    el.value = hasValidVal(sessions[i].e) ? (ad ? sessions[i].e.split('T')[0] : sessions[i].e) : '';
+    el.min = ad ? sessions[i].s.split('T')[0] : sessions[i].s;
+  }
   updateUI();
 }
 function syncEnd(i, val, blur) {
-  if (!val || (!blur && parseInt(val.split('-')[0], 10) < 1900)) return;
   var ad = isAllDay();
-  sessions[i].e = ad ? (val + 'T' + (sessions[i].e.split('T')[1] || '10:00')) : val;
+  if (!val) {
+    sessions[i].e = '';
+    updateUI();
+    return;
+  }
+  if (!blur && parseInt(val.split('-')[0], 10) < 1900) return;
+  sessions[i].e = ad ? (val + 'T' + ((sessions[i].e && sessions[i].e.split('T')[1]) || '10:00')) : val;
   updateUI();
 }
 function addMin(i, m) {
-  if (!m) return;
+  if (!m || !hasValidVal(sessions[i].s)) return;
   sessions[i].e = msToZone(zoneToMs(sessions[i].s) + (+m) * 60000);
   var el = document.getElementById('end_' + i);
   if (el) el.value = sessions[i].e;
@@ -862,10 +898,16 @@ function resetAll() {
   var stEl = document.getElementById('smartStatus'); if (stEl) stEl.style.display = 'none';
   document.getElementById('allDay').checked = false; renderSess(); updateUI();
 }
-function isSessValid(sess) {
-  if (isAllDay()) return sess.e.split('T')[0] >= sess.s.split('T')[0];
-  return zoneToMs(sess.e) > zoneToMs(sess.s);
+function getSessStatus(sess) {
+  if (!hasValidVal(sess.s) || !hasValidVal(sess.e)) {
+    return { ok: false, reason: 'missing' };
+  }
+  if (isAllDay()) {
+    return sess.e.split('T')[0] >= sess.s.split('T')[0] ? { ok: true } : { ok: false, reason: 'order' };
+  }
+  return zoneToMs(sess.e) > zoneToMs(sess.s) ? { ok: true } : { ok: false, reason: 'order' };
 }
+function isSessValid(sess) { return getSessStatus(sess).ok; }
 function validateForm() {
   var title = document.getElementById('t').value.trim();
   var badSess = [];
@@ -884,7 +926,9 @@ function renderSess() {
   var mem = loadMem(), tzShort = getTzInfo().short;
   for (var h = 1; h <= 8; h++) opts += '<option value="' + (h * 60) + '">+' + h + ' 小時</option>';
   for (var i = 0; i < sessions.length; i++) {
-    var x = sessions[i], sv = ad ? x.s.split('T')[0] : x.s, ev = ad ? x.e.split('T')[0] : x.e;
+    var x = sessions[i];
+    var sv = hasValidVal(x.s) ? (ad ? x.s.split('T')[0] : x.s) : '';
+    var ev = hasValidVal(x.e) ? (ad ? x.e.split('T')[0] : x.e) : '';
     var tb = (!ad && mem.times.length) ? ('<div class="chip-bar">' + mem.times.map(function(item, idx) {
       return buildPillHtml('time', item, idx, item.v, 'data-val="' + escHtml(item.v) + '" onclick="setStartTimeChip(' + i + ',this.dataset.val)"');
     }).join('') + '</div>') : '';
@@ -901,6 +945,7 @@ function getTitle(i) {
   return sessions.length === 1 ? b : (sessions[i].sub.trim() ? (b + ' - ' + sessions[i].sub.trim()) : (b + ' (場次' + (i+1) + ')'));
 }
 function gcalLink(i) {
+  if (!isSessValid(sessions[i])) return '#';
   var u = new URLSearchParams({ action: 'TEMPLATE', text: getTitle(i), dates: buildDates(sessions[i]) });
   var loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim();
   if (loc) u.set('location', loc);
@@ -986,25 +1031,29 @@ function updateUI() {
     var err = document.getElementById('sessErr_' + i);
     var sWd = document.getElementById('startWd_' + i);
     var eWd = document.getElementById('endWd_' + i);
-    var badTime = !isSessValid(sessions[i]);
+    var st = getSessStatus(sessions[i]);
     var badDate = (i === 0 && !!invalidDateMsg);
-    var hasErr = badTime || badDate;
+    var hasErr = !st.ok || badDate;
 
     if (box) box.classList.toggle('has-err', hasErr);
     if (err) {
       if (badDate) {
         err.style.display = 'inline';
         err.textContent = '⚠️ ' + invalidDateMsg;
-      } else if (badTime) {
+      } else if (!st.ok) {
         err.style.display = 'inline';
-        err.textContent = isAllDay() ? '⚠️ 結束日期不可早於開始日期' : '⚠️ 結束時間需晚於開始時間';
+        if (st.reason === 'missing') {
+          err.textContent = isAllDay() ? '⚠️ 請填寫開始與結束日期' : '⚠️ 請填寫開始與結束時間';
+        } else {
+          err.textContent = isAllDay() ? '⚠️ 結束日期不可早於開始日期' : '⚠️ 結束時間需晚於開始時間';
+        }
       } else {
         err.style.display = 'none';
       }
     }
 
-    if (sWd) sWd.textContent = getDayLabel(sessions[i].s.split('T')[0]);
-    if (eWd) eWd.textContent = getDayLabel(sessions[i].e.split('T')[0]);
+    if (sWd) sWd.textContent = hasValidVal(sessions[i].s) ? getDayLabel(sessions[i].s.split('T')[0]) : '';
+    if (eWd) eWd.textContent = hasValidVal(sessions[i].e) ? getDayLabel(sessions[i].e.split('T')[0]) : '';
   }
 
   var banner = document.getElementById('valBanner');
@@ -1013,7 +1062,7 @@ function updateUI() {
     var msgs = [];
     if (val.invalidDateMsg) msgs.push(val.invalidDateMsg);
     if (val.noTitle) msgs.push('請填寫「活動 / 會議名稱」');
-    if (val.badSess.length) msgs.push('修正場次 #' + val.badSess.join(', #') + ' 的結束時間');
+    if (val.badSess.length) msgs.push('補齊或修正場次 #' + val.badSess.join(', #') + ' 的時段');
     banner.textContent = '⚠️ ' + msgs.join('，並');
   } else {
     banner.style.display = 'none';
@@ -1029,13 +1078,18 @@ function updateUI() {
   var selfBar = document.getElementById('selfCalBar'), urls = [];
   var selfHtml = '<span style="font-size:0.75rem;color:#64748b;font-weight:bold;">自用快速加入：</span>';
   for (var i = 0; i < sessions.length; i++) {
-    var link = gcalLink(i);
-    urls.push(sessions.length === 1 ? link : ('【' + getTitle(i) + '】\n' + link));
+    var sessOk = val.ok && isSessValid(sessions[i]);
+    var link = sessOk ? gcalLink(i) : '#';
+    if (sessOk) urls.push(sessions.length === 1 ? link : ('【' + getTitle(i) + '】\n' + link));
     var btnLabel = sessions.length === 1 ? '＋ 加入我的 Google 日曆' : ('＋ ' + escHtml(getTitle(i)));
-    selfHtml += '<a href="' + link + '" target="_blank" class="self-cal-link">' + btnLabel + '</a>';
+    if (sessOk) {
+      selfHtml += '<a href="' + link + '" target="_blank" class="self-cal-link">' + btnLabel + '</a>';
+    } else {
+      selfHtml += '<span class="self-cal-link disabled">' + btnLabel + '</span>';
+    }
   }
   selfBar.innerHTML = selfHtml;
-  document.getElementById('fullUrl').value = urls.join('\n\n');
+  document.getElementById('fullUrl').value = val.ok ? urls.join('\n\n') : '';
   document.getElementById('btnLineShort').textContent = sessions.length === 1 ? '🔗 僅複製壓縮短網址' : ('🔗 僅複製各場次壓縮短網址（共 ' + sessions.length + ' 場）');
 }
 function makeICS() {
