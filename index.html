@@ -3,7 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>團隊行事曆產生器</title>
+  <title>行事曆產生器｜Google 日曆連結、LINE 短網址與 .ics 檔產生工具</title>
+  <meta name="description" content="免費免登入的繁體中文行事曆產生器。支援智慧貼上自動填表、LINE 群組壓縮短網址、Email 通知卡片、.ics 附件下載與多時區換算，所有輸入資料僅存於本機瀏覽器。" />
+  <link rel="canonical" href="https://tyk-labs.github.io/cal/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="行事曆產生器" />
+  <meta property="og:description" content="支援智慧貼上自動填表、LINE 群組壓縮短網址、Email 通知卡片與 .ics 附件下載的團隊行事曆工具。" />
+  <meta property="og:url" content="https://tyk-labs.github.io/cal/" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "行事曆產生器",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "inLanguage": "zh-TW",
+    "url": "https://tyk-labs.github.io/cal/",
+    "description": "免費免登入的繁體中文行事曆產生器，支援智慧貼上自動填表、LINE 群組壓縮短網址、Email 通知卡片、.ics 附件下載與多時區換算。",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "TWD"
+    }
+  }
+  </script>
   <script>
     (function() {
       var g = new URLSearchParams(location.search).get('g');
@@ -81,6 +104,7 @@
     .guide-details { margin-top: 12px; font-size: 0.79rem; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 9px; }
     .guide-details summary { cursor: pointer; color: #475569; font-weight: 600; }
     .guide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 11px; margin-top: 6px; line-height: 1.55; }
+    .guide-box p { margin: 5px 0 0; }
     .quick-bar { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 5px; align-items: center; }
     .chip-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
     @media (max-width: 600px) { .quick-bar { flex-wrap: wrap; } }
@@ -122,7 +146,7 @@
 <div id="mainApp">
   <div class="top-bar">
     <div class="title-group">
-      <h1 style="margin:0; font-size:1.32rem;">&#128197; 團隊行事曆產生器</h1>
+      <h1 style="margin:0; font-size:1.32rem;">&#128197; 行事曆產生器</h1>
       <select id="tzSelect" class="tz-pill-select" title="選擇活動所在時區（自動記憶偏好）" onchange="onTzChange()">
         <option value="Asia/Taipei">台北 UTC+8</option>
         <option value="Asia/Tokyo">東京/首爾 UTC+9</option>
@@ -219,9 +243,11 @@
             <button type="button" id="btnCopyFull" class="btn-sm" style="background:#fff; border:1px solid #cbd5e1;" onclick="copyText('fullUrl')">複製完整網址</button>
           </div>
           <textarea id="fullUrl" rows="3" readonly onclick="this.select()" style="font-size:0.76rem; font-family:monospace; background:#fff; line-height:1.4; margin-bottom:8px;"></textarea>
-          <div>&#128229; <strong>.ics 行事曆附件</strong>：標準通用格式，隨信附檔寄出後，收件人點開即可一鍵匯入 <b>Google 日曆、Outlook 或 Apple 行事曆</b>（多場次會自動打包為單一檔案）。</div>
-          <div style="margin-top:4px;">&#9993; <strong>Email 通知卡片</strong>：可直接貼入 Gmail / Outlook 信件內文（自動隱藏冗長連結），收件人點擊「＋ 加入 Google 日曆」即可新增行程。</div>
-          <div style="margin-top:4px;">&#128172; <strong>LINE 群組公告</strong>：自動整理好活動名稱、日期星期、時間、地點與精簡短網址，貼進群組即可直接發送。</div>
+          <p><strong>工具定位與使用方式：</strong>本工具免註冊、免登入即可使用，可依收件人所選時區自動對齊會議時間（支援夏令時間自動換算），並提供多種發送格式：</p>
+          <p>&#9993; <strong>Email 通知卡片</strong>：可直接貼入 Gmail 或 Outlook 信件內文（自動隱藏冗長參數），收件人點擊「加入 Google 日曆」即可預填行程儲存。</p>
+          <p>&#128172; <strong>LINE 群組公告與短網址</strong>：自動整理活動名稱、日期星期、時間、地點與壓縮短網址，避免長連結洗版，貼進群組即可發送。</p>
+          <p>&#128229; <strong>.ics 通用行事曆附件</strong>：標準 iCalendar 格式，隨信附檔寄出後，收件人點開即可匯入 <b>Google 日曆、Apple 行事曆或 Outlook</b>（多場次會自動打包為單一檔案）。</p>
+          <p>&#128274; <strong>本機隱私架構</strong>：所有填寫內容、常用地點積木與時區偏好皆僅儲存於您個人裝置的瀏覽器本地空間（localStorage），不會上傳至任何伺服器。</p>
         </div>
       </details>
       <div class="foot-sign">TY labs &middot; 2026</div>
@@ -1067,7 +1093,7 @@ async function copyShort() {
 async function copyEmail() {
   if (!validateForm().ok) return;
   saveMem();
-  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : ('（' + getTzInfo().note + '）');
+  var title = document.getElementById('t').value.trim(), loc = document.getElementById('l').value.trim(), desc = document.getElementById('d').value.trim(), tz = isAllDay() ? '' : ('（' + getTzInfo().note) + '）';
   var html = buildEmailHtml(), plain = '';
   if (sessions.length === 1) {
     plain = '【'+title+'】'+(loc?'\n地點：'+loc:'')+'\n時間：'+fmtTime(sessions[0].s, sessions[0].e)+tz+(desc?'\n說明：'+desc:'')+'\n加入 Google 日曆：'+gcalLink(0);
