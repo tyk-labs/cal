@@ -574,10 +574,12 @@ function smartParse(isAuto) {
   var workTitle = titleSrc ? stripTimeFrom(titleSrc) : '';
   if (!loc && locSrc) {
     var workLoc = stripTimeFrom(locSrc);
+    var roomCore = '(?:(?:[^\\s，,。；;！!？?]+\\s)?[^\\s，,。；;！!？?]*?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部|教室|辦公室)[A-Za-z0-9\\-一二三四五六七八九十]*)';
     var mUrl = workLoc.match(/https?:\/\/[^\s，,。；;）)]+/i);
     var mVirtual = !mUrl && workLoc.match(/(?:在|於|用|透過)?\s*(Google\s*Meet|MS\s*Teams|Microsoft\s*Teams|Zoom|Teams|Webex|Meet|線上會議|視訊會議)(?:會議)?/i);
-    var mLocRoom = !mUrl && !mVirtual && workLoc.match(/(?:在|於)\s*((?:[^\s，,。；;！!？?]+\s)?[^\s，,。；;！!？?]*?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部|教室)[A-Za-z0-9\-一二三四五六七八九十]*)/);
-    var mLocGeneral = !mUrl && !mVirtual && !mLocRoom && workLoc.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
+    var mLocRoomPrep = !mUrl && !mVirtual && workLoc.match(new RegExp('(?:在|於)\\s*(' + roomCore + ')'));
+    var mLocRoomBare = !mUrl && !mVirtual && !mLocRoomPrep && workLoc.match(new RegExp('(?:^|[，,。；;\\s])(' + roomCore + ')(?=[，,。；;\\s]|$)'));
+    var mLocGeneral = !mUrl && !mVirtual && !mLocRoomPrep && !mLocRoomBare && workLoc.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
 
     if (mUrl) {
       loc = mUrl[0];
@@ -587,9 +589,12 @@ function smartParse(isAuto) {
       loc = /^meet$/i.test(rawV) ? 'Google Meet' : rawV;
       var hasLocVerb = /^(?:在|於|用|透過)/.test(mVirtual[0].trim());
       if (workTitle) workTitle = workTitle.replace(mVirtual[0], hasLocVerb ? ' __LOC__ ' : ' ');
-    } else if (mLocRoom) {
-      loc = mLocRoom[1].replace(/\s+/g, ' ').trim();
-      if (workTitle) workTitle = workTitle.replace(mLocRoom[0], ' __LOC__ ');
+    } else if (mLocRoomPrep) {
+      loc = mLocRoomPrep[1].replace(/\s+/g, ' ').trim();
+      if (workTitle) workTitle = workTitle.replace(mLocRoomPrep[0], ' __LOC__ ');
+    } else if (mLocRoomBare) {
+      loc = mLocRoomBare[1].replace(/\s+/g, ' ').trim();
+      if (workTitle) workTitle = workTitle.replace(mLocRoomBare[1], ' __LOC__ ');
     } else if (mLocGeneral) {
       loc = mLocGeneral[1].replace(/^(開|舉辦|進行|召開)/, '').trim();
       if (workTitle) workTitle = workTitle.replace(mLocGeneral[0], ' __LOC__ ');
@@ -599,8 +604,9 @@ function smartParse(isAuto) {
   var title = labeledTitle || workTitle
     .replace(/【[^】]+】/g, ' ')
     .replace(/(?:時間|日期|地點)\s*:\s*/g, ' ')
-    .replace(/__LOC__\s*(?:召開|舉辦|進行|開(?![放發始學幕張]))/g, ' ')
+    .replace(/__LOC__[\s，,。；;]*(?:召開|舉辦|進行|開(?![放發始學幕張]))/g, ' ')
     .replace(/__LOC__/g, ' ')
+    .replace(/(?:^|[，,、；;])\s*(?:召開|舉辦|進行|開(?![放發始學幕張]))/g, ' ')
     .replace(/^(?:我們|大家|各位|請|麻煩|預計|定於|改到|改為|將於|擬於|於|要|一起)+/g, '')
     .replace(/(?:麻煩大家準時出席|請準時出席|請準時參加|謝謝大家|謝謝|感謝)+/g, '')
     .replace(/(?:開會|召開|舉辦|進行|討論|的會議|會議通知|通知)+$/g, '')
