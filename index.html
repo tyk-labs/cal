@@ -287,7 +287,6 @@ function msToZone(ms) {
   return String(d.getUTCFullYear()).padStart(4,'0') + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0') + 'T' + String(d.getUTCHours()).padStart(2,'0') + ':' + String(d.getUTCMinutes()).padStart(2,'0');
 }
 function getNowZoneParts() {
-  var d = new Date(zoneToMs(msToZone(Date.now())));
   var offMin = activeTz === 'CUSTOM' ? customOffsetMin : getZoneOffsetMin(Date.now(), activeTz);
   var z = new Date(Date.now() + offMin * 60000);
   return { y: z.getUTCFullYear(), m: z.getUTCMonth() + 1, d: z.getUTCDate(), w: z.getUTCDay() || 7 };
@@ -697,14 +696,18 @@ function smartParse(isAuto) {
     var workLoc = stripTimeFrom(locSrc);
     var roomCore = '(?:(?:[^\\s，,。；;！!？?]+\\s)?[^\\s，,。；;！!？?]*?(?:會議室|簡報室|講堂|中心|大樓|樓|室|廳|館|院|處|部|教室|辦公室)[A-Za-z0-9\\-一二三四五六七八九十]*)';
     var mUrl = workLoc.match(/https?:\/\/[^\s，,。；;）)]+/i);
-    var mVirtual = !mUrl && workLoc.match(/(?:在|於|用|透過)?\s*(Google\s*Meet|MS\s*Teams|Microsoft\s*Teams|Zoom|Teams|Webex|Meet|線上會議|視訊會議)(?:會議)?/i);
-    var mLocRoomPrep = !mUrl && !mVirtual && workLoc.match(new RegExp('(?:在|於)\\s*(' + roomCore + ')'));
-    var mLocRoomBare = !mUrl && !mVirtual && !mLocRoomPrep && workLoc.match(new RegExp('(?:^|[，,。；;\\s])(' + roomCore + ')(?=[，,。；;\\s]|$)'));
-    var mLocGeneral = !mUrl && !mVirtual && !mLocRoomPrep && !mLocRoomBare && workLoc.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
+    var mWhitelist = !mUrl && workLoc.match(/(?:在|於)?\s*((?:國科會\s*)?2\s*樓會議室\s*(?:1[0-4]|[1-9])(?:\s*會議室)?)/);
+    var mVirtual = !mUrl && !mWhitelist && workLoc.match(/(?:在|於|用|透過)?\s*(Google\s*Meet|MS\s*Teams|Microsoft\s*Teams|Zoom|Teams|Webex|Meet|線上會議|視訊會議)(?:會議)?/i);
+    var mLocRoomPrep = !mUrl && !mWhitelist && !mVirtual && workLoc.match(new RegExp('(?:在|於)\\s*(' + roomCore + ')'));
+    var mLocRoomBare = !mUrl && !mWhitelist && !mVirtual && !mLocRoomPrep && workLoc.match(new RegExp('(?:^|[，,。；;\\s])(' + roomCore + ')(?=[，,。；;\\s]|$)'));
+    var mLocGeneral = !mUrl && !mWhitelist && !mVirtual && !mLocRoomPrep && !mLocRoomBare && workLoc.match(/(?:在|於)\s*([^\s，,。；;！!？?]{2,15})/);
 
     if (mUrl) {
       loc = mUrl[0];
       if (workTitle) workTitle = workTitle.replace(mUrl[0], ' ');
+    } else if (mWhitelist) {
+      loc = mWhitelist[1].replace(/\s+/g, ' ').trim();
+      if (workTitle) workTitle = workTitle.replace(mWhitelist[0], ' __LOC__ ');
     } else if (mVirtual) {
       var rawV = mVirtual[1].trim();
       loc = /^meet$/i.test(rawV) ? 'Google Meet' : rawV;
